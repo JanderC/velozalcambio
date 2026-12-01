@@ -348,6 +348,11 @@ export function cambiarCanalCuenta(id: number, canalId: number) {
 }
 
 /** La moneda en que se lleva la contabilidad del cliente: la cuenta pasa a esa moneda sin convertir lo anotado. */
+/** Confirmaciones: lo que el cliente me debe se pagó por otros métodos (no mueve caja). Sin monto, salda todo. */
+export function saldarPorOtrosMetodos(id: number, monto?: string) {
+  return api.post<CuentaCorrienteResumen>(`/cuentas-corrientes/${id}/saldar-otros-metodos`, monto ? { monto } : {});
+}
+
 export function cambiarMonedaCuenta(id: number, monedaId: number) {
   return api.put<CuentaCorrienteResumen>(`/cuentas-corrientes/${id}/moneda`, { monedaId });
 }

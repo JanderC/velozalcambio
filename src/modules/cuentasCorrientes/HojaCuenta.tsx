@@ -16,6 +16,7 @@ import {
   getCanales,
   getCuentasCorrientes,
   cambiarMonedaCuenta,
+  saldarPorOtrosMetodos,
   unirCuentasCorrientes,
   getEstadoCuenta,
   getMovimientosCuentaCorriente,
@@ -629,6 +630,29 @@ export function HojaCuenta({
   // Enlace a WhatsApp (sin API): abre el chat del cliente con el mensaje ya escrito, listo para enviar
   const telefono = telefonoWhatsApp(estado?.cuenta.tercero_telefono ?? cuenta.tercero_telefono);
   const saldoSinSigno = `${simbolo}${formatearMonto(saldoActual.replace(/^-/, ""))}${sufijo}`;
+  // Confirmaciones: me debe (p. ej. de días atrás) y lo pagó por otros métodos: se salda sin mover ninguna caja
+  const [saldando, setSaldando] = useState(false);
+  async function saldarOtrosMetodos() {
+    const total = saldoActual.replace(/^-/, "");
+    const escrito = window.prompt(
+      `¿Cuánto pagó ${cuenta.tercero_nombre} por otros métodos?
+Me debe ${simbolo}${formatearMonto(total)}${sufijo}. No entra ni sale plata de ninguna caja.`,
+      formatearMonto(total)
+    );
+    if (escrito === null) return;
+    const monto = leerNumero(escrito);
+    if (!monto || !/[1-9]/.test(monto)) return setError("Escribí cuánto pagó.");
+    setSaldando(true);
+    try {
+      await saldarPorOtrosMetodos(cuenta.id, monto);
+      await cargar();
+      onActualizar();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "No se pudo anotar el pago.");
+    } finally {
+      setSaldando(false);
+    }
+  }
   const saldoParaCliente =
     lecturaSaldo === "Yo le debo" ? `Saldo a su favor: ${saldoSinSigno}` : lecturaSaldo === "Me debe" ? `Saldo por pagar: ${saldoSinSigno}` : "Sin saldo pendiente";
 
@@ -859,6 +883,11 @@ export function HojaCuenta({
             <Monto valor={esConfirmaciones ? saldoActual.replace(/^-/, "") : saldoActual} simbolo={simbolo} />
             {sufijo}
           </strong>
+          {esConfirmaciones && lecturaSaldo === "Me debe" && (
+            <button type="button" className="cc-saldar-otros" onClick={() => void saldarOtrosMetodos()} disabled={saldando} title="Pagó lo que debía por otros métodos: queda saldado y no mueve ninguna caja">
+              <CheckCircle2 size={13} /> {saldando ? "Anotando…" : "Se pagó por otros métodos"}
+            </button>
+          )}
           {cobro && lecturaSaldo !== "Saldo" && (
             <small className="cc-equivalente">
               = {equivalenteTexto} · 1 {cuenta.moneda_codigo} = {formatearMonto(cobro.tasa)} {cobro.codigo}
@@ -1382,7 +1411,7 @@ export function HojaCuenta({
                   )}
                   {m.pagado_en && (
                     <span className="cc-estado-conf ok">
-                      {m.pagado_caja_tipo === "BANCO" ? `pagada por ${m.pagado_caja_nombre}` : `pagada en ${m.pagado_caja_nombre?.toLowerCase() ?? "taquilla"}${m.pagado_medio && m.pagado_medio !== "EFECTIVO" ? ` (${m.pagado_medio === "BANCOLOMBIA" ? "Bancolombia" : "otro método"})` : ""}`}
+                      {!m.pagado_caja_nombre && m.pagado_medio === "OTROS" ? "pagado por otros métodos" : m.pagado_caja_tipo === "BANCO" ? `pagada por ${m.pagado_caja_nombre}` : `pagada en ${m.pagado_caja_nombre?.toLowerCase() ?? "taquilla"}${m.pagado_medio && m.pagado_medio !== "EFECTIVO" ? ` (${m.pagado_medio === "BANCOLOMBIA" ? "Bancolombia" : "otro método"})` : ""}`}
                     </span>
                   )}
                   {!!m.transferencias?.length && (
