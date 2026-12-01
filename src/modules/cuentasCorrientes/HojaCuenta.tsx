@@ -17,6 +17,8 @@ import {
   getCuentasCorrientes,
   cambiarMonedaCuenta,
   saldarPorOtrosMetodos,
+  getConfirmacionesSinPagar,
+  type ConfirmacionSinPagar,
   unirCuentasCorrientes,
   getEstadoCuenta,
   getMovimientosCuentaCorriente,
@@ -632,6 +634,34 @@ export function HojaCuenta({
   const saldoSinSigno = `${simbolo}${formatearMonto(saldoActual.replace(/^-/, ""))}${sufijo}`;
   // Confirmaciones: me debe (p. ej. de días atrás) y lo pagó por otros métodos: se salda sin mover ninguna caja
   const [saldando, setSaldando] = useState(false);
+  // Yo le debo: qué confirmaciones no se le han pagado y de qué día es cada una (para leer de dónde sale el saldo)
+  const [sinPagar, setSinPagar] = useState<ConfirmacionSinPagar[]>([]);
+  useEffect(() => {
+    if (!esConfirmaciones || lecturaSaldo !== "Yo le debo") return setSinPagar([]);
+    let vigente = true;
+    getConfirmacionesSinPagar(cuenta.id)
+      .then((l) => vigente && setSinPagar(l))
+      .catch(() => vigente && setSinPagar([]));
+    return () => {
+      vigente = false;
+    };
+  }, [cuenta.id, esConfirmaciones, lecturaSaldo, saldoActual]);
+  const diaDe = (fecha: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date(fecha));
+  const deAntes = sinPagar.filter((p) => diaDe(p.fecha) < hoyBogota());
+  async function yaSePago() {
+    const lista = sinPagar.map((p) => `· ${fechaCorta(p.fecha)}: ${simbolo}${formatearMonto(p.pendiente)}${sufijo}`).join("\n");
+    if (!window.confirm(`¿Ya se le pagó a ${cuenta.tercero_nombre} por otros métodos?\n${lista}\nQuedan pagadas y no sale plata de ninguna caja.`)) return;
+    setSaldando(true);
+    try {
+      await saldarPorOtrosMetodos(cuenta.id);
+      await cargar();
+      onActualizar();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "No se pudo anotar el pago.");
+    } finally {
+      setSaldando(false);
+    }
+  }
   async function saldarOtrosMetodos() {
     const total = saldoActual.replace(/^-/, "");
     const escrito = window.prompt(
@@ -887,6 +917,22 @@ Me debe ${simbolo}${formatearMonto(total)}${sufijo}. No entra ni sale plata de n
             <button type="button" className="cc-saldar-otros" onClick={() => void saldarOtrosMetodos()} disabled={saldando} title="Pagó lo que debía por otros métodos: queda saldado y no mueve ninguna caja">
               <CheckCircle2 size={13} /> {saldando ? "Anotando…" : "Se pagó por otros métodos"}
             </button>
+          )}
+          {esConfirmaciones && lecturaSaldo === "Yo le debo" && sinPagar.length > 0 && (
+            <div className="cc-sin-pagar">
+              <span>{deAntes.length ? (deAntes.length === sinPagar.length ? "Saldo pendiente anterior" : "Pendiente (incluye días anteriores)") : "Pendiente de hoy"}</span>
+              {sinPagar.map((p) => (
+                <button key={p.id} type="button" onClick={() => setDia(diaDe(p.fecha))} title="Ir a ese día">
+                  <b>{fechaCorta(p.fecha)}</b> · {simbolo}
+                  {formatearMonto(p.pendiente)}
+                  {sufijo}
+                  {(p.descripcion ?? "").split(" · ")[1] ? <small> · {(p.descripcion ?? "").split(" · ")[1]!.replace(/ \(.*$/, "")}</small> : null}
+                </button>
+              ))}
+              <button type="button" className="cc-saldar-otros" onClick={() => void yaSePago()} disabled={saldando} title="Ya se le pagó por otros métodos: quedan pagadas y no mueve ninguna caja">
+                <CheckCircle2 size={13} /> {saldando ? "Anotando…" : "Ya se pagó por otros métodos"}
+              </button>
+            </div>
           )}
           {cobro && lecturaSaldo !== "Saldo" && (
             <small className="cc-equivalente">

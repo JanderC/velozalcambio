@@ -349,6 +349,17 @@ export function cambiarCanalCuenta(id: number, canalId: number) {
 
 /** La moneda en que se lleva la contabilidad del cliente: la cuenta pasa a esa moneda sin convertir lo anotado. */
 /** Confirmaciones: lo que el cliente me debe se pagó por otros métodos (no mueve caja). Sin monto, salda todo. */
+/** Confirmaciones: las que no se le han pagado al cliente, con su fecha y lo que falta de cada una. */
+export interface ConfirmacionSinPagar {
+  id: number;
+  fecha: string;
+  descripcion: string | null;
+  pendiente: string;
+}
+export function getConfirmacionesSinPagar(id: number) {
+  return api.get<ConfirmacionSinPagar[]>(`/cuentas-corrientes/${id}/sin-pagar`);
+}
+
 export function saldarPorOtrosMetodos(id: number, monto?: string) {
   return api.post<CuentaCorrienteResumen>(`/cuentas-corrientes/${id}/saldar-otros-metodos`, monto ? { monto } : {});
 }
