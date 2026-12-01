@@ -52,7 +52,9 @@ export function PagoTotalCobrarModal({ cuenta, onPagado, onCerrar }: { cuenta: C
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cajaPuede = MONEDAS_DE_CAJA.includes(cuenta.moneda_codigo);
-  const saldo = cuenta.saldo_actual;
+  // en negativo: yo le debo y se le paga (la plata sale de la caja); en positivo: me debe y paga (la plata entra)
+  const lePago = cuenta.saldo_actual.startsWith("-");
+  const saldo = cuenta.saldo_actual.replace(/^-/, "");
 
   useEffect(() => {
     if (!cajaPuede) return;
@@ -93,11 +95,11 @@ export function PagoTotalCobrarModal({ cuenta, onPagado, onCerrar }: { cuenta: C
       const cual = varios ? ` (parte ${i + 1})` : "";
       if (!(p.metodo === "Otro" ? p.otroMetodo.trim() : p.metodo)) return setError(`Escribí el método de pago${cual}.`);
       if (varios && !(montos[i] && esPositivo(montos[i]!))) return setError(`Escribí cuánto pagó${cual}.`);
-      if (cajaPuede && p.destino === "") return setError(`Elegí a dónde entra el dinero${cual} (o "No entra a ninguna caja").`);
+      if (cajaPuede && p.destino === "") return setError(lePago ? `Elegí de dónde sale el dinero${cual} (o "No sale de ninguna caja").` : `Elegí a dónde entra el dinero${cual} (o "No entra a ninguna caja").`);
     }
     if (varios) {
-      if (sobra) return setError(`Las partes suman ${dinero(suma, cuenta.moneda_codigo)}: es más de lo que debe (${dinero(saldo, cuenta.moneda_codigo)}).`);
-      if (!completo && !window.confirm(`Las partes suman ${dinero(suma, cuenta.moneda_codigo)}. Queda debiendo ${dinero(falta, cuenta.moneda_codigo)}. ¿Registrar así?`)) return;
+      if (sobra) return setError(`Las partes suman ${dinero(suma, cuenta.moneda_codigo)}: es más de ${lePago ? "lo que se le debe" : "lo que debe"} (${dinero(saldo, cuenta.moneda_codigo)}).`);
+      if (!completo && !window.confirm(`Las partes suman ${dinero(suma, cuenta.moneda_codigo)}. ${lePago ? "Se le queda debiendo" : "Queda debiendo"} ${dinero(falta, cuenta.moneda_codigo)}. ¿Registrar así?`)) return;
     }
     setEnviando(true);
     const hechas: number[] = [];
@@ -107,18 +109,18 @@ export function PagoTotalCobrarModal({ cuenta, onPagado, onCerrar }: { cuenta: C
         const metodo = p.metodo === "Otro" ? p.otroMetodo.trim() : p.metodo;
         const caja = cajas?.find((c) => String(c.id) === p.destino) ?? null;
         const como = metodo === "Efectivo" ? "en efectivo" : `por ${metodo}`;
-        const titulo = !varios ? `Pago total ${como}` : completo ? `Pago total · parte ${i + 1} de ${partes.length} ${como}` : `Abono ${como}`;
+        const titulo = (lePago ? "Le pagué · " : "") + (!varios ? `Pago total ${como}` : completo ? `Pago total · parte ${i + 1} de ${partes.length} ${como}` : `Abono ${como}`);
         await registrarMovimientoCC({
           cuentaId: cuenta.id,
           terceroId: cuenta.tercero_id,
           canalId: cuenta.canal_id,
           monedaId: cuenta.moneda_id,
           tipo: "ABONO",
-          // en negativo: baja lo que debe
-          monto: `-${monto}`,
-          descripcion: titulo + `${p.referencia.trim() ? ` · ${p.referencia.trim()}` : ""}` + `${caja ? ` (entra a ${caja.nombre})` : ""}`,
-          // ...y esa misma plata entra a la caja elegida para esta parte
-          ...(caja ? { cajaId: caja.id, montoCaja: monto, monedaCajaId: cuenta.moneda_id } : {}),
+          // baja lo que debe (en negativo); si yo le debo, sube hacia cero (en positivo)
+          monto: lePago ? monto : `-${monto}`,
+          descripcion: titulo + `${p.referencia.trim() ? ` · ${p.referencia.trim()}` : ""}` + `${caja ? (lePago ? ` (sale de ${caja.nombre})` : ` (entra a ${caja.nombre})`) : ""}`,
+          // ...y esa misma plata entra a la caja elegida (o sale de ella, si se le paga)
+          ...(caja ? { cajaId: caja.id, montoCaja: lePago ? `-${monto}` : monto, monedaCajaId: cuenta.moneda_id } : {}),
         });
         hechas.push(i);
       }
@@ -139,7 +141,7 @@ export function PagoTotalCobrarModal({ cuenta, onPagado, onCerrar }: { cuenta: C
     <Modal titulo={varios ? "Registrar pago" : "Pagar todo"} onCerrar={onCerrar}>
       <form className="cc-modal cxc-form" onSubmit={guardar}>
         <p className="cxc-pago-total">
-          <span>{cuenta.tercero_nombre} debe</span>
+          <span>{lePago ? `Le debo a ${cuenta.tercero_nombre}` : `${cuenta.tercero_nombre} debe`}</span>
           <strong>{dinero(saldo, cuenta.moneda_codigo)}</strong>
         </p>
         <div className="cc-chips" role="radiogroup" aria-label="Cómo pagó">
@@ -180,7 +182,7 @@ export function PagoTotalCobrarModal({ cuenta, onPagado, onCerrar }: { cuenta: C
               </div>
               {varios && (
                 <label>
-                  Cuánto pagó así ({cuenta.moneda_codigo})
+                  {lePago ? "Cuánto se le pagó así" : "Cuánto pagó así"} ({cuenta.moneda_codigo})
                   <span className="cxc-parte-monto">
                     <input value={p.monto} onChange={(e) => cambiar(i, { monto: conPuntos(e.target.value) })} inputMode="decimal" placeholder="0" autoComplete="off" />
                     {!completo && !sobra && (
@@ -193,7 +195,7 @@ export function PagoTotalCobrarModal({ cuenta, onPagado, onCerrar }: { cuenta: C
               )}
               {cajaPuede ? (
                 <label>
-                  ¿A dónde entra {varios ? "esta parte" : "el dinero"}?
+                  {lePago ? `¿De dónde sale ${varios ? "esta parte" : "el dinero"}?` : `¿A dónde entra ${varios ? "esta parte" : "el dinero"}?`}
                   <select value={p.destino} onChange={(e) => cambiar(i, { destino: e.target.value })} disabled={cajas === null}>
                     <option value="">{cajas === null ? "Cargando las cajas…" : "Elegir taquilla, caja o cuenta…"}</option>
                     {GRUPOS.map((g) => {
@@ -208,14 +210,14 @@ export function PagoTotalCobrarModal({ cuenta, onPagado, onCerrar }: { cuenta: C
                         </optgroup>
                       ) : null;
                     })}
-                    <option value={SIN_CAJA}>No entra a ninguna caja (solo anotar el pago)</option>
+                    <option value={SIN_CAJA}>{lePago ? "No sale de ninguna caja (solo anotar el pago)" : "No entra a ninguna caja (solo anotar el pago)"}</option>
                   </select>
                   <small>
                     {caja
-                      ? `${caja.nombre} sube ${varios ? "lo de esta parte" : dinero(saldo, cuenta.moneda_codigo)}.`
+                      ? `${caja.nombre} ${lePago ? "baja" : "sube"} ${varios ? "lo de esta parte" : dinero(saldo, cuenta.moneda_codigo)}.`
                       : p.destino === SIN_CAJA
                         ? "Queda anotado en la cuenta del cliente, sin mover ninguna caja."
-                        : "La caja que elijas sube por ese monto."}
+                        : `La caja que elijas ${lePago ? "baja" : "sube"} por ese monto.`}
                   </small>
                 </label>
               ) : (

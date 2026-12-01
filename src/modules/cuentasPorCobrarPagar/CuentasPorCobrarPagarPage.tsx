@@ -60,6 +60,9 @@ export function CuentasPorCobrarPagarPage({ modo = "cobrar" }: { modo?: "cobrar"
   const [pagosHechos, setPagosHechos] = useState(0); // al pagar con la hoja abierta, la hoja se vuelve a cargar
   const pagando = pagandoId !== null ? ((cuentas ?? []).find((c) => c.id === pagandoId) ?? null) : null;
   const debe = (c: CuentaCorrienteResumen) => !pagar && !c.saldo_actual.startsWith("-") && /[1-9]/.test(c.saldo_actual);
+  // Pagar todo: me debe (cobro) o le debo (se le paga, en negativo): con cualquier saldo
+  const conSaldo = (c: CuentaCorrienteResumen) => /[1-9]/.test(c.saldo_actual);
+  const leDebo = (c: CuentaCorrienteResumen) => c.saldo_actual.startsWith("-") && conSaldo(c);
   const [reporte, setReporte] = useState<{ blob: Blob; url: string } | null>(null);
   const [generando, setGenerando] = useState(false);
   const [copiado, setCopiado] = useState(false);
@@ -188,9 +191,14 @@ export function CuentasPorCobrarPagarPage({ modo = "cobrar" }: { modo?: "cobrar"
           <button type="button" className="cxc-volver" onClick={() => setAbiertaId(null)}>
             <ArrowLeft size={16} /> Volver a {NOMBRE}
           </button>
-          {puedeEditar && debe(abierta) && (
-            <button type="button" className="cxc-pagar-todo" onClick={() => setPagandoId(abierta.id)} title="El cliente paga todo lo que debe: se anota el abono por el saldo completo">
-              <CircleCheckBig size={16} /> Pagar todo ({dinero(abierta.saldo_actual, abierta.moneda_codigo)})
+          {puedeEditar && (debe(abierta) || leDebo(abierta)) && (
+            <button
+              type="button"
+              className="cxc-pagar-todo"
+              onClick={() => setPagandoId(abierta.id)}
+              title={leDebo(abierta) ? "Se le paga todo lo que se le debe: sale de la caja o cuenta que elijas" : "El cliente paga todo lo que debe: se anota el abono por el saldo completo"}
+            >
+              <CircleCheckBig size={16} /> Pagar todo ({dinero(abierta.saldo_actual.replace(/^-/, ""), abierta.moneda_codigo)})
             </button>
           )}
           {puedeEditar && (
@@ -426,14 +434,18 @@ export function CuentasPorCobrarPagarPage({ modo = "cobrar" }: { modo?: "cobrar"
                                 <Send size={15} />
                               </button>
                             )}
-                            {puedeEditar && debe(c) && (
+                            {puedeEditar && (debe(c) || leDebo(c)) && (
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setPagandoId(c.id);
                                 }}
-                                title={`Pagar todo: ${c.tercero_nombre} paga los ${dinero(c.saldo_actual, c.moneda_codigo)} que debe`}
+                                title={
+                                  leDebo(c)
+                                    ? `Pagar todo: se le pagan a ${c.tercero_nombre} los ${dinero(c.saldo_actual.replace(/^-/, ""), c.moneda_codigo)} que se le deben`
+                                    : `Pagar todo: ${c.tercero_nombre} paga los ${dinero(c.saldo_actual, c.moneda_codigo)} que debe`
+                                }
                                 aria-label={`Registrar que ${c.tercero_nombre} paga todo lo que debe`}
                               >
                                 <CircleCheckBig size={16} />
