@@ -57,8 +57,9 @@ export function LineaRapida({ cuenta, saldo, onHecho }: { cuenta: CuentaCorrient
       // sin almacenamiento
     }
     setDividir(!FUERTES.has(dio) && FUERTES.has(cuenta.moneda_codigo));
-    setTasa("");
-  }, [dio, cuenta.moneda_codigo]);
+    // si dio la moneda en que se le cobra (pesos en una cuenta en dólares), viene su tasa de cobro
+    setTasa(dio !== cuenta.moneda_codigo && dio === cuenta.moneda_cobro_codigo && cuenta.tasa_cobro ? formatearMonto(cuenta.tasa_cobro) : "");
+  }, [dio, cuenta.moneda_codigo, cuenta.moneda_cobro_codigo, cuenta.tasa_cobro]);
 
   const otraMoneda = dio !== cuenta.moneda_codigo;
   const decimales = cuenta.moneda_codigo === "COP" ? 0 : 2;

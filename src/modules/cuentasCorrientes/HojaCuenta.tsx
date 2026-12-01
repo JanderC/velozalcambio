@@ -907,7 +907,8 @@ export function HojaCuenta({
               <CheckCircle2 size={14} /> Pagar todo
             </button>
           )}
-          {cobro && lecturaSaldo !== "Saldo" && (
+          {/* la equivalencia a otra moneda solo en Confirmaciones: una contabilidad en dólares se lee en dólares, sin tasas */}
+          {cobro && esConfirmaciones && lecturaSaldo !== "Saldo" && (
             <small className="cc-equivalente">
               = {equivalenteTexto} · 1 {cuenta.moneda_codigo} = {formatearMonto(cobro.tasa)} {cobro.codigo}
             </small>
@@ -1676,7 +1677,9 @@ function FilaNueva({
   const comisionDescuenta = clienteConComision || cuenta.modulo === "CAJA";
   const pctCuenta = comisionDescuenta && cuenta.comision_pct ? formatearMonto(cuenta.comision_pct) : "";
   // Cliente que se trabaja dividiendo (cuenta en USD o USDT, llega en pesos): el formulario abre en ese modo con su tasa
-  const iniciaEnCobro = !clienteConComision && !!cuenta.moneda_cobro_codigo && !!cuenta.tasa_cobro && cuenta.formula == null;
+  // Fuera de Confirmaciones arranca normal, en la moneda de la cuenta y sin tasa: la tasa sale solo si el movimiento
+  // viene en otra moneda (en una cuenta en dólares se eligen pesos: se divide con su tasa de cobro, sola)
+  const iniciaEnCobro = cuenta.modulo === "CAJA" && !clienteConComision && !!cuenta.moneda_cobro_codigo && !!cuenta.tasa_cobro && cuenta.formula == null;
   const [tasa, setTasa] = useState(iniciaEnCobro ? formatearMonto(cuenta.tasa_cobro!) : pctCuenta);
   const [esPorcentaje, setEsPorcentaje] = useState(clienteConComision); // comisión: cantidad x % (o cantidad - %) en vez de cantidad x tasa
   // Movimiento hecho en la moneda de cobro (ej. pagó en pesos una cuenta en dólares): cantidad ÷ tasa
