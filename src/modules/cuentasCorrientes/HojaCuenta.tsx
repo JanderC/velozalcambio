@@ -48,7 +48,7 @@ import { EnviarAConfirmacionesModal } from "./EnviarAConfirmacionesModal";
 import { sugerenciasDeTasa, useTablero } from "../tasas/tablero";
 import { METODOS, comisionPara, detectarMetodo, esFacturaBancolombia, formulaDeOperacion, nombreMetodo, referenciaDelMetodo, sigueLaRegla, tasaDeOperacion, tasaDelMetodo, type Metodo } from "./metodoPago";
 import { escrita } from "../tasas/tablero";
-import { AvisoGuardarTasa, ChipsTasaDelDia, decidirTasaUsada, type PropuestaTasa } from "../tasas/TasasDelDia";
+import { AvisoGuardarTasa, ChipsTasaDelDia, MarcaTablero, decidirTasaUsada, tasaDelTablero as coincideConTablero, type PropuestaTasa } from "../tasas/TasasDelDia";
 import { envioPropuesto } from "./comisionesBolivares";
 import { PAGO_POR_TAQUILLA, PagoConfirmacion, avisoDePagada, avisoDePagoParcial, montoParte, type PagoElegido } from "./PagoConfirmacion";
 import { VariasTransferencias, calcularResumen, progresoMeta, textoProgreso, transferenciaVacia, type DestinoVarias, type FormulaGeneral, type Transferencia } from "./VariasTransferencias";
@@ -2002,11 +2002,10 @@ function FilaNueva({
   const tasaDelTablero = useRef("");
   useEffect(() => {
     if (!principal || principal.porDefecto || principal.porcentaje || esPorcentaje || enCobro || clienteConComision || tasaPuesta) return;
-    setTasa((t) => {
-      if (t.trim() && t !== tasaDelTablero.current) return t;
-      tasaDelTablero.current = principal.valor;
-      return principal.valor;
-    });
+    // (sin efectos dentro de setTasa: React puede llamar esa función dos veces y la segunda deshacía el cambio)
+    if (tasa.trim() && tasa !== tasaDelTablero.current) return; // la escribieron a mano: se respeta
+    tasaDelTablero.current = principal.valor;
+    setTasa(principal.valor);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [principal?.clave, principal?.valor, esPorcentaje, enCobro, clienteConComision, tasaPuesta]);
 
@@ -2125,6 +2124,8 @@ function FilaNueva({
     comisionDescuenta && esPorcentaje && nCantidad && nEscrita && /[1-9]/.test(nEscrita) ? multiplicarDecimales(nCantidad.replace(/^-/, ""), factorDeComision(nEscrita, true), Number(cuenta.moneda_decimales ?? 0)) : null;
   const nDirecto = montoDirecto.trim() ? leerNumero(montoDirecto) : null;
   const conTasa = tasa.trim() !== "" || exonerado;
+  // ¿la tasa puesta es la del tablero? (se ve en morado: está vinculada al sistema)
+  const tasaVinculada = exonerado ? null : coincideConTablero(tasa, sugerencias.filter((s) => s.porcentaje === esPorcentaje));
   // Ventas y abonos: se puede anotar quién hizo la transferencia; si entró por Zelle es obligatorio
   // Quién envió o el número de la transferencia: siempre se puede anotar; si entró por Zelle es obligatorio
   const pidePersona = !referencia.includes(SEPARADOR_PERSONA);
@@ -3510,8 +3511,9 @@ function FilaNueva({
             placeholder={esPorcentaje ? "3 (%)" : "3,2"}
             autoComplete="off"
             aria-label={esPorcentaje ? "Porcentaje de comisión" : "Tasa"}
+            className={tasaVinculada ? "td-tasa-tablero" : undefined}
           />
-          <small>{nEscrita ? `${formatearMonto(nEscrita)}${esPorcentaje ? "%" : ""}` : " "}</small>
+          {tasaVinculada ? <MarcaTablero sugerencia={tasaVinculada} /> : <small>{nEscrita ? `${formatearMonto(nEscrita)}${esPorcentaje ? "%" : ""}` : " "}</small>}
         </div>
         <span className="cc-operador" aria-hidden="true">
           =

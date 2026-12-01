@@ -4,6 +4,8 @@ import { ApiError } from "../../api/client";
 import { registrarMovimientoCC, type CuentaCorrienteResumen } from "../../api/cuentasCorrientes.api";
 import { getMonedas, type Moneda } from "../../api/monedas.api";
 import { dividirDecimales, formatearMonto, leerNumero, multiplicarDecimales, sumarDecimales } from "../../utils/montos";
+import { sugerenciasDeTasa, useTablero } from "../tasas/tablero";
+import { MarcaTablero, tasaDelTablero } from "../tasas/TasasDelDia";
 
 const NINGUNA = "";
 const claveCaja = (moneda: string) => `linea-rapida-caja-${moneda}`;
@@ -39,6 +41,12 @@ export function LineaRapida({ cuenta, saldo, onHecho }: { cuenta: CuentaCorrient
   const [error, setError] = useState<string | null>(null);
   const [hecho, setHecho] = useState<string | null>(null);
   const campo = useRef<HTMLInputElement>(null);
+  // la tasa del día que aplica (dio dólares en una cuenta en pesos: compra; se le dieron: venta)
+  const tablero = useTablero();
+  const daPlata = leDebo ? baja : !baja;
+  const sugerencias = dio === cuenta.moneda_codigo ? [] : sugerenciasDeTasa(tablero, { moneda: dio, entrega: cuenta.moneda_codigo, venta: daPlata }).filter((x) => !x.porcentaje);
+  const principal = sugerencias.find((x) => !x.porDefecto) ?? null;
+  const vinculada = tasaDelTablero(tasa, sugerencias);
 
   useEffect(() => {
     getCajas()
@@ -60,6 +68,15 @@ export function LineaRapida({ cuenta, saldo, onHecho }: { cuenta: CuentaCorrient
     // si dio la moneda en que se le cobra (pesos en una cuenta en dólares), viene su tasa de cobro
     setTasa(dio !== cuenta.moneda_codigo && dio === cuenta.moneda_cobro_codigo && cuenta.tasa_cobro ? formatearMonto(cuenta.tasa_cobro) : "");
   }, [dio, cuenta.moneda_codigo, cuenta.moneda_cobro_codigo, cuenta.tasa_cobro]);
+  // sin tasa propia, viene la del tablero (y si la que estaba era del tablero y cambia compra/venta, se cambia)
+  const puesta = useRef("");
+  useEffect(() => {
+    if (!principal || dio === cuenta.moneda_codigo || (dio === cuenta.moneda_cobro_codigo && cuenta.tasa_cobro)) return;
+    // (sin efectos dentro de setTasa: React puede llamar esa función dos veces y la segunda deshacía el cambio)
+    if (tasa.trim() && tasa !== puesta.current) return; // la escribieron a mano: se respeta
+    puesta.current = principal.valor;
+    setTasa(principal.valor);
+  }, [principal?.clave, principal?.valor, dio]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const otraMoneda = dio !== cuenta.moneda_codigo;
   const decimales = cuenta.moneda_codigo === "COP" ? 0 : 2;
@@ -144,7 +161,16 @@ export function LineaRapida({ cuenta, saldo, onHecho }: { cuenta: CuentaCorrient
             <button type="button" onClick={() => setDividir((d) => !d)} title={dividir ? "Divide por la tasa (tocar para multiplicar)" : "Multiplica por la tasa (tocar para dividir)"}>
               {dividir ? "÷" : "×"}
             </button>
-            <input value={tasa} onChange={(e) => setTasa(e.target.value)} inputMode="decimal" placeholder="Tasa" aria-label={`Tasa de ${dio} a ${cuenta.moneda_codigo}`} autoComplete="off" />
+            <input
+              value={tasa}
+              onChange={(e) => setTasa(e.target.value)}
+              inputMode="decimal"
+              placeholder="Tasa"
+              aria-label={`Tasa de ${dio} a ${cuenta.moneda_codigo}`}
+              autoComplete="off"
+              className={vinculada ? "td-tasa-tablero" : undefined}
+              title={vinculada ? `Tablero · ${vinculada.etiqueta}` : undefined}
+            />
           </span>
         )}
         <input value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Nota (opcional): transferencia Nequi, abono…" aria-label="Nota" maxLength={120} autoComplete="off" />
@@ -177,6 +203,11 @@ export function LineaRapida({ cuenta, saldo, onHecho }: { cuenta: CuentaCorrient
               <b>
                 {dineroEn(cuanto!, dio)} {dividir ? "÷" : "×"} {formatearMonto(laTasa!)} = {dinero(resultado!)} ·{" "}
               </b>
+            )}
+            {vinculada && (
+              <>
+                <MarcaTablero sugerencia={vinculada} />{" "}
+              </>
             )}
             {queda.startsWith("-") ? `Quedaría: le debo ${dinero(queda.slice(1))}` : /[1-9]/.test(queda) ? `Quedaría debiendo ${dinero(queda)}` : "Quedaría en cero ✓"}
           </>

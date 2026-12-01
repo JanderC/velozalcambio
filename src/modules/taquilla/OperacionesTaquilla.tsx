@@ -18,7 +18,7 @@ import { DolaresPorBillete } from "./DolaresPorBillete";
 import { AvisoClienteModal } from "../../components/whatsapp/AvisoClienteModal";
 import { mensajeParaCliente } from "./mensajeCliente";
 import { sugerenciasDeTasa, useTablero } from "../tasas/tablero";
-import { ChipsTasaDelDia } from "../tasas/TasasDelDia";
+import { ChipsTasaDelDia, MarcaTablero, tasaDelTablero as coincideConTablero } from "../tasas/TasasDelDia";
 import { dividirDecimales, formatearMonto, leerNumero, multiplicarDecimales, sumarDecimales } from "../../utils/montos";
 import { alAbrirWhatsApp, enlaceWhatsApp } from "../../utils/whatsapp";
 
@@ -102,11 +102,10 @@ export function OperacionesTaquilla({ taquilla, onCambio }: { taquilla: Taquilla
   const tasaDelTablero = useRef("");
   useEffect(() => {
     if (!principalTasa || principalTasa.porDefecto || principalTasa.porcentaje || formula === "comision") return;
-    setValor((v) => {
-      if (v.trim() && v !== tasaDelTablero.current) return v;
-      tasaDelTablero.current = principalTasa.valor;
-      return principalTasa.valor;
-    });
+    // (sin efectos dentro de setValor: React puede llamar esa función dos veces y la segunda deshacía el cambio)
+    if (valor.trim() && valor !== tasaDelTablero.current) return; // la escribieron a mano: se respeta
+    tasaDelTablero.current = principalTasa.valor;
+    setValor(principalTasa.valor);
   }, [principalTasa?.clave, principalTasa?.valor, formula]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Al confirmar o entregar, la ventana con el mensaje para el cliente (desde el WhatsApp vinculado)
@@ -382,7 +381,15 @@ export function OperacionesTaquilla({ taquilla, onCambio }: { taquilla: Taquilla
           <span aria-hidden="true">{formula === "comision" ? "−" : formula === "dividir" ? "÷" : "×"}</span>
           <label>
             {formula === "comision" ? "Comisión %" : "Tasa"}
-            <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder={formula === "comision" ? "4" : "3,3"} autoComplete="off" />
+            <input
+              value={valor}
+              onChange={(e) => setValor(e.target.value)}
+              inputMode="decimal"
+              placeholder={formula === "comision" ? "4" : "3,3"}
+              autoComplete="off"
+              className={coincideConTablero(valor, sugerencias.filter((s) => s.porcentaje === (formula === "comision"))) ? "td-tasa-tablero" : undefined}
+            />
+            <MarcaTablero sugerencia={coincideConTablero(valor, sugerencias.filter((s) => s.porcentaje === (formula === "comision")))} />
           </label>
           <span aria-hidden="true">=</span>
           <label>

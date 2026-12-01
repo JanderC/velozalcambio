@@ -1,7 +1,25 @@
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Link2, Sparkles } from "lucide-react";
+import { leerNumero } from "../../utils/montos";
 import { guardarUnaTasa, preferenciaTasa, recordarPreferenciaTasa, type PreferenciaTasa, type Sugerencia } from "./tablero";
 import "./tableroTasas.css";
+
+/** ¿La tasa escrita es la del tablero? (la que coincide, entre las que aplican) */
+export function tasaDelTablero(escrita: string, sugerencias: Sugerencia[]): Sugerencia | null {
+  const n = leerNumero(escrita)?.replace(/^-/, "");
+  if (!n || !/[1-9]/.test(n)) return null;
+  return sugerencias.find((s) => leerNumero(s.valor)?.replace(/^-/, "") === n) ?? null;
+}
+
+/** La etiqueta debajo de un campo de tasa que tiene la del tablero: "Tablero · Dólar compra 100-50". */
+export function MarcaTablero({ sugerencia }: { sugerencia: Sugerencia | null }) {
+  if (!sugerencia) return null;
+  return (
+    <span className="td-marca" title="Esta tasa viene del tablero de tasas (la del día). Si se cambia a mano, deja de estar vinculada.">
+      <Link2 size={11} /> Tablero · {sugerencia.etiqueta}
+    </span>
+  );
+}
 
 /**
  * Las tasas del día que aplican a este movimiento, para tocarlas y ponerlas. La principal va primero. Si se quiere usar

@@ -3,6 +3,8 @@ import type { Moneda } from "../../api/monedas.api";
 import { useEffect } from "react";
 import { cuentaBolivaresPropuesta, recordarCuentaBolivares, useCuentasBolivares, useCuentasDePago } from "./PagoConfirmacion";
 import { dividirDecimales, factorDeComision, formatearMonto, leerNumero, multiplicarDecimales, sumarDecimales } from "../../utils/montos";
+import { sugerenciasDeTasa, useTablero, type Sugerencia } from "../tasas/tablero";
+import { MarcaTablero, tasaDelTablero } from "../tasas/TasasDelDia";
 
 // Pago repartido: lo que envió el cliente se le entrega en varias monedas (800 USD: 400 en pesos y 400 en bolívares).
 // Cada parte dice cuánto de lo enviado va ahí, en qué moneda se entrega y con qué tasa (multiplicando o dividiendo),
@@ -107,6 +109,23 @@ export function RepartoMonedas({
     if (cambio) onCambio(nuevas);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conPago, cuentasBs, partes.map((p) => `${p.moneda}:${p.pago?.cajaId ?? ""}`).join("|")]);
+  // la tasa del día de cada parte (lo que llegó → en qué se entrega); con % no hay del tablero salvo Western/Zelle
+  const tablero = useTablero();
+  const sugerenciasDe = (p: ParteReparto): Sugerencia[] =>
+    p.operador === "%" ? [] : p.moneda === llega ? [] : sugerenciasDeTasa(tablero, { moneda: llega, entrega: p.moneda }).filter((x) => !x.porcentaje);
+  // al elegir la moneda de una parte, si no tiene tasa viene la del tablero
+  useEffect(() => {
+    let cambio = false;
+    const nuevas = partes.map((p) => {
+      if (p.tasa.trim() || p.operador === "%") return p;
+      const principal = sugerenciasDe(p).find((x) => !x.porDefecto);
+      if (!principal) return p;
+      cambio = true;
+      return { ...p, tasa: principal.valor };
+    });
+    if (cambio) onCambio(nuevas);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tablero?.actual?.actualizado, llega, partes.map((p) => `${p.moneda}:${p.operador}`).join("|")]);
   const cuentas = partes.map((p) => calcularParte(p, llega));
   const repartido = cuentas.reduce((suma, c) => (c.cantidad ? sumarDecimales(suma, c.cantidad) : suma), "0");
   const resto = totalEnviado ? sumarDecimales(totalEnviado, `-${repartido}`) : null;
@@ -160,6 +179,8 @@ export function RepartoMonedas({
                 </button>
               </div>
               <input
+                className={tasaDelTablero(p.tasa, sugerenciasDe(p)) ? "td-tasa-tablero" : undefined}
+                title={tasaDelTablero(p.tasa, sugerenciasDe(p)) ? `Tablero · ${tasaDelTablero(p.tasa, sugerenciasDe(p))!.etiqueta}` : undefined}
                 value={p.tasa}
                 onChange={(e) => cambiar(i, { tasa: p.operador === "%" ? e.target.value.replace(/%/g, "") : e.target.value })}
                 inputMode="decimal"
@@ -216,6 +237,7 @@ export function RepartoMonedas({
               </label>
             )}
             <output className="cc-reparto-total" title={c.error ?? undefined}>
+              <MarcaTablero sugerencia={tasaDelTablero(p.tasa, sugerenciasDe(p))} />{" "}
               {c.total ? `= ${dineroEn(c.total, p.moneda)}` : "= —"}
               {p.operador === "%" && c.total && c.tasa && (
                 <small>{c.incluida ? ` (${formatearMonto(c.cantidad!)} con el ${formatearMonto(c.tasa)}% sumado)` : ` (− ${formatearMonto(c.tasa)}%)`}</small>
