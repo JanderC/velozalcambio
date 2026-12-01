@@ -841,3 +841,11 @@ label.cc-sin-comision:has(input:checked) { color: #9a3412; font-weight: 600; }
 /* Pago repartido: la parte con % puede decir lo que recibe exacto */
 .cc-reparto-recibe { display: grid; gap: 3px; font-size: 0.78rem; font-weight: 600; }
 .cc-reparto-recibe input { width: 110px; padding: 6px 8px; border: 1px solid #cfd6e0; border-radius: 6px; font: inherit; font-weight: 400; }
+
+/* Confirmaciones: Pagar todo en la tarjeta del saldo, y lo pendiente en una sola línea */
+.cc-pagar-todo-conf { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 12px; border: none; border-radius: 8px; background: #1a7f37; color: white; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cc-pagar-todo-conf:hover { background: #166534; }
+.cc-sin-pagar-linea { display: block; margin: 4px 0 0 auto; padding: 0; border: none; background: none; color: #9a3412; font: inherit; font-size: 0.78rem; cursor: pointer; text-decoration: underline dotted; }
+.cc-pagar-todo-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 180px; overflow: auto; }
+.cc-pagar-todo-lista li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; padding: 6px 10px; border-radius: 6px; background: #fff7ed; font-size: 0.84rem; }
+.cc-pagar-todo-lista li span:nth-child(2) { color: #78716c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

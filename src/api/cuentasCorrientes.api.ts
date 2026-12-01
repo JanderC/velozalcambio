@@ -360,8 +360,8 @@ export function getConfirmacionesSinPagar(id: number) {
   return api.get<ConfirmacionSinPagar[]>(`/cuentas-corrientes/${id}/sin-pagar`);
 }
 
-export function saldarPorOtrosMetodos(id: number, monto?: string) {
-  return api.post<CuentaCorrienteResumen>(`/cuentas-corrientes/${id}/saldar-otros-metodos`, monto ? { monto } : {});
+export function saldarPorOtrosMetodos(id: number, opciones: { monto?: string; cajaId?: number; metodo?: string; referencia?: string } = {}) {
+  return api.post<CuentaCorrienteResumen>(`/cuentas-corrientes/${id}/saldar-otros-metodos`, opciones);
 }
 
 export function cambiarMonedaCuenta(id: number, monedaId: number) {
