@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, History, Image as IconoImagen, Landmark, Lock, LockOpen, Search, Wallet } from "lucide-react";
+import { CheckCircle2, HandCoins, History, Image as IconoImagen, Landmark, Lock, LockOpen, Search, Wallet } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Header } from "../../components/common/Header";
 import { MiDiaHoy } from "../rendimiento/MiDiaHoy";
@@ -33,6 +33,7 @@ import { HistorialTaquilla } from "./HistorialTaquilla";
 import { AvisoClienteModal } from "../../components/whatsapp/AvisoClienteModal";
 import { mensajeParaCliente, montoParaMensaje } from "./mensajeCliente";
 import { QuienRetiraModal } from "./QuienRetiraModal";
+import { DeudasTaquillaModal } from "./DeudasTaquillaModal";
 import "./taquilla.css";
 
 const NOMBRE_MONEDA: Record<string, string> = { COP: "Pesos", USD: "Dólares", EUR: "Euros" };
@@ -125,6 +126,9 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   // En efectivo descuenta de la caja; por Bancolombia no la toca (solo queda contado arriba)
   // En efectivo primero se pregunta quién retira (el cliente u otra persona, con sus datos)
   const [porRetirar, setPorRetirar] = useState<SolicitudTaquilla | null>(null);
+  // Deudas y préstamos de Cuentas por Cobrar: pagó su deuda o se le prestó, en efectivo de esta caja
+  const [verDeudas, setVerDeudas] = useState(false);
+  const [avisoDeuda, setAvisoDeuda] = useState<string | null>(null);
   async function pagar(s: SolicitudTaquilla, medio: MedioTaquilla = "EFECTIVO", retira?: QuienRetira | null) {
     if (medio === "EFECTIVO" && retira === undefined) return setPorRetirar(s);
     if (medio !== "EFECTIVO" && !window.confirm(`¿Se le pagó ${dinero(s.monto, s.moneda_codigo)} a ${s.cliente_nombre} ${textoMedio(medio)}? No se descuenta de la caja.`)) return;
@@ -383,6 +387,11 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
               </strong>
             </span>
           )}
+          {taquilla && abierta && (
+            <button className="cc-btn-secundario tq-caja-accion" onClick={() => (setAvisoDeuda(null), setVerDeudas(true))} title="Un cliente vino a pagar lo que debe o se le prestó: queda en su cuenta por cobrar">
+              <HandCoins size={14} /> Deudas y préstamos
+            </button>
+          )}
           {taquilla && (
             <button className="cc-btn-secundario tq-caja-accion" onClick={() => setVerHistorial(true)} title="Cierres anteriores, lo entregado, las transferencias confirmadas y los ingresos y egresos">
               <History size={14} /> Historial
@@ -532,6 +541,24 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
             setError(null);
           }}
         />
+      )}
+      {verDeudas && (
+        <DeudasTaquillaModal
+          onCerrar={() => setVerDeudas(false)}
+          onHecho={(t, resumen) => {
+            setTaquilla(t);
+            setVerDeudas(false);
+            setAvisoDeuda(resumen);
+          }}
+        />
+      )}
+      {avisoDeuda && (
+        <div className="tq-aviso-deuda" role="status">
+          <CheckCircle2 size={16} /> {avisoDeuda}
+          <button type="button" onClick={() => setAvisoDeuda(null)} aria-label="Cerrar el aviso">
+            ×
+          </button>
+        </div>
       )}
       {porRetirar && (
         <QuienRetiraModal solicitud={porRetirar} monto={dinero(porRetirar.monto, porRetirar.moneda_codigo)} onPagar={(r) => void pagar(porRetirar, "EFECTIVO", r)} onCerrar={() => setPorRetirar(null)} />

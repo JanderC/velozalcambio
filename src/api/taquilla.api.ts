@@ -171,6 +171,24 @@ export function cerrarCajaTaquilla(contado: MontosPorMoneda) {
 }
 
 /** monto con signo: + suma a la caja, - descuenta. */
+/** Un cliente para pagar una deuda o recibir un préstamo (Cuentas por Cobrar), con lo que debe si tiene cuenta. */
+export interface Deudor {
+  tercero_id: number;
+  nombre: string;
+  telefono: string | null;
+  identificacion: string | null;
+  cuenta_id: number | null;
+  moneda_codigo: string | null;
+  saldo_actual: string | null;
+}
+export function buscarDeudores(texto: string) {
+  return api.get<Deudor[]>(`${base}/deudores?buscar=${encodeURIComponent(texto)}`);
+}
+/** Pagó su deuda (entra a la caja) o se le prestó (sale de la caja): va a su cuenta por cobrar. */
+export function movimientoDeudaTaquilla(datos: { terceroId: number; monedaCodigo: CodigoTaquilla; monto: string; tipo: "PAGO" | "PRESTAMO"; nota?: string }) {
+  return api.post<{ saldoNuevo: string; cuentaId: number; taquilla: Taquilla }>(`${base}/deudas`, datos);
+}
+
 export function moverCajaTaquilla(monedaCodigo: CodigoTaquilla, monto: string, referencia: string) {
   return api.post<Taquilla>(`${base}/caja`, { monedaCodigo, monto, referencia });
 }

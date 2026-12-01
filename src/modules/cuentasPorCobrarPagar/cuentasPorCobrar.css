@@ -172,3 +172,10 @@
 /* lo buscado que está en otro módulo: alineado con el buscador */
 .cxc-page .cc-otros-modulos { margin: 12px 40px 0; }
 @media (max-width: 900px) { .cxc-page .cc-otros-modulos { margin: 12px 10px 0; } }
+
+/* Páginas de cada grupo (de a 10 clientes) */
+.cxc-paginas td { padding: 6px 8px !important; text-align: center; background: #f8fafc; }
+.cxc-paginas button { min-width: 28px; margin: 0 2px; padding: 3px 7px; border: 1px solid #d6dce5; border-radius: 6px; background: white; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.cxc-paginas button.activa { background: var(--color-navy, #0f2a4a); border-color: var(--color-navy, #0f2a4a); color: white; font-weight: 700; }
+.cxc-paginas button:disabled { opacity: 0.4; cursor: default; }
+.cxc-paginas small { margin-left: 8px; color: #6b7280; font-size: 0.75rem; }

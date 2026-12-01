@@ -51,6 +51,9 @@ export function CuentasPorCobrarPagarPage({ modo = "cobrar" }: { modo?: "cobrar"
   const [irA, setIrA] = useState<{ cuentaId: number; id: number; fecha: string; clave: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [buscar, setBuscar] = useState("");
+  // cada grupo se ve de a 10 clientes (la página de cada grupo); al buscar vuelve a la primera
+  const [paginas, setPaginas] = useState<Record<string, number>>({});
+  useEffect(() => setPaginas({}), [buscar]);
   // ?cuenta=: se entra directo a esa cuenta (desde Capital de giros)
   const [parametros] = useSearchParams();
   const [abiertaId, setAbiertaId] = useState<number | null>(() => Number(parametros.get("cuenta")) || null);
@@ -338,7 +341,16 @@ export function CuentasPorCobrarPagarPage({ modo = "cobrar" }: { modo?: "cobrar"
 
       <div className="cxc-buscador">
         <Search size={20} />
-        <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar cliente por nombre o teléfono" aria-label="Buscar cliente" />
+        <input
+          value={buscar}
+          onChange={(e) => setBuscar(e.target.value)}
+          // Enter abre el primer cliente encontrado: buscar, Enter y escribir el monto
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && buscar.trim() && filas[0]) setAbiertaId(filas[0].c.id);
+          }}
+          placeholder="Buscar cliente por nombre o teléfono (Enter abre el primero)"
+          aria-label="Buscar cliente"
+        />
         {buscando && (
           <span>
             {filas.length} {filas.length === 1 ? "resultado" : "resultados"}
@@ -382,6 +394,11 @@ export function CuentasPorCobrarPagarPage({ modo = "cobrar" }: { modo?: "cobrar"
             // al buscar, los grupos sin coincidencias no estorban
             if (buscando && lista.length === 0) return null;
             const total = totalEnPesos(lista.flatMap((f) => f.suyas));
+            const POR_PAGINA = 10;
+            const cuantasPaginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+            const pagina = Math.min(paginas[g] ?? 0, cuantasPaginas - 1);
+            const enPagina = lista.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
+            const irAPagina = (n: number) => setPaginas((p) => ({ ...p, [g]: n }));
             return (
               <section key={g} className="cxc-grupo" aria-label={`${NOMBRE} ${g}`}>
                 <header>
@@ -404,7 +421,7 @@ export function CuentasPorCobrarPagarPage({ modo = "cobrar" }: { modo?: "cobrar"
                     </tr>
                   </thead>
                   <tbody>
-                    {lista.map(({ c, suyas }) => {
+                    {enPagina.map(({ c, suyas }) => {
                       const pesos = enPesos(c);
                       const varias = suyas.length > 1;
                       const cuenta = c.canal_nombre === "SIN_BANCO" ? null : c.canal_nombre.replace(/_/g, " ");
@@ -478,6 +495,26 @@ export function CuentasPorCobrarPagarPage({ modo = "cobrar" }: { modo?: "cobrar"
                     )}
                   </tbody>
                   <tfoot>
+                    {cuantasPaginas > 1 && (
+                      <tr className="cxc-paginas">
+                        <td colSpan={3}>
+                          <button type="button" onClick={() => irAPagina(pagina - 1)} disabled={pagina === 0} aria-label="Página anterior">
+                            ‹
+                          </button>
+                          {Array.from({ length: cuantasPaginas }, (_, n) => (
+                            <button key={n} type="button" className={n === pagina ? "activa" : ""} onClick={() => irAPagina(n)} aria-current={n === pagina}>
+                              {n + 1}
+                            </button>
+                          ))}
+                          <button type="button" onClick={() => irAPagina(pagina + 1)} disabled={pagina === cuantasPaginas - 1} aria-label="Página siguiente">
+                            ›
+                          </button>
+                          <small>
+                            {pagina * POR_PAGINA + 1}–{Math.min(lista.length, (pagina + 1) * POR_PAGINA)} de {lista.length}
+                          </small>
+                        </td>
+                      </tr>
+                    )}
                     <tr>
                       <td>Total</td>
                       <td className="num">{dinero(ver(total.total), "COP")}</td>

@@ -53,6 +53,7 @@ import { envioPropuesto } from "./comisionesBolivares";
 import { PAGO_POR_TAQUILLA, PagoConfirmacion, avisoDePagada, avisoDePagoParcial, montoParte, type PagoElegido } from "./PagoConfirmacion";
 import { VariasTransferencias, calcularResumen, progresoMeta, textoProgreso, transferenciaVacia, type DestinoVarias, type FormulaGeneral, type Transferencia } from "./VariasTransferencias";
 import { PagarTodoConfirmacionModal } from "./PagarTodoConfirmacionModal";
+import { LineaRapida } from "./LineaRapida";
 import { RepartoMonedas, calcularParte, dineroEn, partesIniciales, type ParteReparto } from "./RepartoMonedas";
 import { compartirImagen, copiarImagen, descargarBlob, generarImagenReporte, monedaDeLaTasa } from "./imagenReporte";
 import { getMonedas, type Moneda } from "../../api/monedas.api";
@@ -937,6 +938,16 @@ export function HojaCuenta({
         </div>
       </div>
       {resumenCliente}
+      {(cuenta.modulo === "POR_COBRAR" || cuenta.modulo === "POR_PAGAR") && puedeAnular && (
+        <LineaRapida
+          cuenta={estado?.cuenta ?? cuenta}
+          saldo={saldoActual}
+          onHecho={() => {
+            void cargar();
+            onActualizar();
+          }}
+        />
+      )}
       {faltaCedula && !editandoCliente && (
         <CedulaFaltanteModal
           terceroId={actual.tercero_id}
