@@ -2668,7 +2668,8 @@ function FilaNueva({
             ? { cantidadBase: `${signo}${c.cantidad!}`, tasa: c.tasa }
             : c.tasa && p.operador === "%"
               ? // comisión: lo enviado menos el %, como un movimiento con comisión de siempre
-                { cantidadBase: `${signo}${c.cantidad!}`, tasa: factorDeComision(c.tasa, false), tasaEsPorcentaje: true, comisionDescontada: true, comisionIncluida: false }
+                // con "recibe exacto" el % va sumado (110 para recibir 100): comisión incluida
+                { cantidadBase: `${signo}${c.cantidad!}`, tasa: factorDeComision(c.tasa, !!c.incluida), tasaEsPorcentaje: true, comisionDescontada: true, comisionIncluida: !!c.incluida }
               : { monto: `${signo}${c.total!}` }),
           cuentaDestino: cuentaDestino.trim() || undefined,
           ...(llevaConfirmacion

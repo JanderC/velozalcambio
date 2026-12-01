@@ -837,3 +837,7 @@ label.cc-sin-comision:has(input:checked) { color: #9a3412; font-weight: 600; }
 .cc-sin-pagar > button:not(.cc-saldar-otros) { padding: 2px 6px; border: none; border-radius: 4px; background: #fff7ed; color: #9a3412; font: inherit; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
 .cc-sin-pagar > button:not(.cc-saldar-otros):hover { background: #ffedd5; }
 .cc-sin-pagar small { color: #78716c; }
+
+/* Pago repartido: la parte con % puede decir lo que recibe exacto */
+.cc-reparto-recibe { display: grid; gap: 3px; font-size: 0.78rem; font-weight: 600; }
+.cc-reparto-recibe input { width: 110px; padding: 6px 8px; border: 1px solid #cfd6e0; border-radius: 6px; font: inherit; font-weight: 400; }

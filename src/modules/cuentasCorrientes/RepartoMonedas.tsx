@@ -12,6 +12,8 @@ export interface ParteReparto {
   moneda: string; // en qué se entrega esta parte
   operador: "x" | "÷" | "%";
   tasa: string; // con "%": el porcentaje de comisión
+  // con "%": lo que recibe exacto (100 USD); de lo enviado se toma eso más el % (110 con 10%) y la comisión va sumada
+  recibe?: string;
   // cómo se le paga esta parte: sin cuenta = pasa a taquilla (como siempre); con cuenta = se le paga ya por esa cuenta
   pago?: { cajaId: number; nombre: string } | null;
 }
@@ -28,9 +30,22 @@ export function dineroEn(monto: string, codigo: string) {
 }
 
 /** La cuenta de una parte: cantidad × tasa (o ÷) = total en su moneda. Sin tasa solo vale si se entrega lo mismo que llegó. */
-export function calcularParte(p: ParteReparto, llega: string): { cantidad: string | null; tasa: string | null; total: string | null; error: string | null } {
-  const cantidad = p.cantidad.trim() ? (leerNumero(p.cantidad)?.replace(/^-/, "") ?? null) : null;
+export function calcularParte(
+  p: ParteReparto,
+  llega: string
+): { cantidad: string | null; tasa: string | null; total: string | null; error: string | null; incluida?: boolean } {
   const tasa = p.tasa.trim() ? (leerNumero(p.tasa)?.replace(/^-/, "") ?? null) : null;
+  // recibe exacto: de lo enviado se toma lo que recibe más el % (100 + 10% = 110) y recibe justo eso
+  if (p.operador === "%" && p.recibe?.trim()) {
+    const recibe = leerNumero(p.recibe)?.replace(/^-/, "") ?? null;
+    if (!recibe || !/[1-9]/.test(recibe)) return { cantidad: null, tasa, total: null, error: "Lo que recibe no es un número válido." };
+    if (p.moneda !== llega) return { cantidad: null, tasa, total: null, error: `Con comisión la parte se entrega en ${llega} (la moneda que llegó).` };
+    if (!tasa || !/[1-9]/.test(tasa)) return { cantidad: null, tasa: null, total: null, error: `Falta el % de comisión de la parte en ${p.moneda}.` };
+    if (Number(tasa) >= 100) return { cantidad: null, tasa, total: null, error: "La comisión tiene que ser menor al 100%." };
+    const cantidad = multiplicarDecimales(recibe, sumarDecimales("1", multiplicarDecimales(tasa, "0.01", 8)), 2);
+    return { cantidad, tasa, total: multiplicarDecimales(recibe, "1", 2), error: null, incluida: true };
+  }
+  const cantidad = p.cantidad.trim() ? (leerNumero(p.cantidad)?.replace(/^-/, "") ?? null) : null;
   if (!cantidad || !/[1-9]/.test(cantidad)) return { cantidad: null, tasa, total: null, error: `Falta la cantidad de la parte en ${p.moneda}.` };
   const decimales = p.moneda === "COP" ? 0 : 2;
   if (p.operador === "%") {
@@ -105,7 +120,15 @@ export function RepartoMonedas({
           <div className="cc-reparto-fila" key={i}>
             <label>
               De lo enviado ({llega})
-              <input value={p.cantidad} onChange={(e) => cambiar(i, { cantidad: e.target.value })} inputMode="decimal" placeholder="ej. 400" autoComplete="off" />
+              <input
+                value={p.operador === "%" && p.recibe?.trim() ? (c.cantidad ? formatearMonto(c.cantidad) : "") : p.cantidad}
+                onChange={(e) => cambiar(i, { cantidad: e.target.value })}
+                readOnly={p.operador === "%" && !!p.recibe?.trim()}
+                title={p.operador === "%" && p.recibe?.trim() ? "Sale solo: lo que recibe más el %" : undefined}
+                inputMode="decimal"
+                placeholder="ej. 400"
+                autoComplete="off"
+              />
             </label>
             <label>
               Se entrega en
@@ -145,6 +168,12 @@ export function RepartoMonedas({
                 aria-label={p.operador === "%" ? `Comisión de la parte en ${p.moneda}` : `Tasa de la parte en ${p.moneda}`}
               />
             </div>
+            {p.operador === "%" && (
+              <label className="cc-reparto-recibe" title="Lo que se le entrega exacto: se calcula cuánto de lo enviado lleva (con el % sumado)">
+                Recibe exacto ({llega})
+                <input value={p.recibe ?? ""} onChange={(e) => cambiar(i, { recibe: e.target.value })} inputMode="decimal" placeholder="opcional, ej. 100" autoComplete="off" />
+              </label>
+            )}
             {conPago && (
               <label className="cc-reparto-pago">
                 Se le paga
@@ -188,11 +217,13 @@ export function RepartoMonedas({
             )}
             <output className="cc-reparto-total" title={c.error ?? undefined}>
               {c.total ? `= ${dineroEn(c.total, p.moneda)}` : "= —"}
-              {p.operador === "%" && c.total && c.tasa && <small> (− {formatearMonto(c.tasa)}%)</small>}
+              {p.operador === "%" && c.total && c.tasa && (
+                <small>{c.incluida ? ` (${formatearMonto(c.cantidad!)} con el ${formatearMonto(c.tasa)}% sumado)` : ` (− ${formatearMonto(c.tasa)}%)`}</small>
+              )}
               {!c.total && c.error && p.tasa.trim() && <small className="cc-reparto-error"> {c.error}</small>}
             </output>
             <span className="cc-reparto-acciones">
-              {resto && /[1-9]/.test(resto) && !resto.startsWith("-") && !p.cantidad.trim() && (
+              {resto && /[1-9]/.test(resto) && !resto.startsWith("-") && !p.cantidad.trim() && !(p.operador === "%" && p.recibe?.trim()) && (
                 <button type="button" onClick={() => cambiar(i, { cantidad: formatearMonto(resto) })} title="Poner acá lo que falta repartir">
                   resto
                 </button>
