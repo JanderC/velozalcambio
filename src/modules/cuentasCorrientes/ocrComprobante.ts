@@ -90,6 +90,9 @@ function buscarMonto(lineas: string[], texto: string): { monto: string | null; m
 }
 
 function buscarReferencia(lineas: string[]): string | null {
+  // Zelle en Chase: "ZELLE PAYMENT TO … JPM99D5NC6Y5": el código que empieza por JPM es la referencia, gana sobre todo
+  const chase = /\bJPM[A-Z0-9]{6,}\b/i.exec(lineas.join(" "));
+  if (chase) return chase[0].toUpperCase();
   const clave = /referencia|ref\b\.?|comprobante|confirmaci[oó]n|confirmation|aprobaci[oó]n|n[uú]mero de (?:operaci[oó]n|transacci[oó]n|documento|recibo)|n[°ºo]\.? ?de (?:operaci[oó]n|transacci[oó]n)|operaci[oó]n|transaction id|id de (?:la )?transacci[oó]n|c[oó]digo|order id|orden|mtcn/i;
   const codigo = /[A-Z0-9][A-Z0-9-]{3,}/gi;
   // un código sirve si tiene 3 dígitos seguidos, o mezcla letras y números con 6 o más caracteres ("e8kau6vdn")
@@ -139,6 +142,9 @@ function buscarReferencia(lineas: string[]): string | null {
 
 /** A quién se le envió: "A IRIS RAMIREZ", "Para ...", "Inscrito como ...". */
 function buscarDestinatario(lineas: string[]): string | null {
+  // Zelle en Chase: "ZELLE PAYMENT TO MATERIALES DE CONSTRUCCION SAN RL, MIAMI, FL JPM…" (el nombre puede seguir en otros renglones)
+  const chase = /ZELLE PAYMENT TO\s+([A-ZÁÉÍÓÚÑ0-9.&' -]+?)(?:,|\s+JPM|$)/i.exec(lineas.join(" "));
+  if (chase?.[1]?.trim()) return chase[1].trim().toUpperCase();
   for (const linea of lineas) {
     const m = /^(?:[Ii]nscrit[oa] como|[Ee]nrolled as|[Ee]nviado a|[Ss]ent to|[Pp]ara|[Tt]o|[Aa])\s+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ.' -]{3,})/.exec(linea);
     // solo nombres en mayúsculas: así no se confunde con una frase que empiece con "A" o "Para"
