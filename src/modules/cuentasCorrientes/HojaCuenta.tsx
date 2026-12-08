@@ -147,6 +147,12 @@ function fechaDelDia(dia: string) {
   return `${d}/${m}/${a}`;
 }
 
+/** Referencia para un movimiento que se cargó sin ella: SR (sin referencia) + fecha + 4 números. SR2612084821 */
+function generarReferencia() {
+  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date()).replace(/-/g, "").slice(2);
+  return `SR${hoy}${String(Math.floor(Math.random() * 10000)).padStart(4, "0")}`;
+}
+
 function fechaCorta(fecha: string) {
   return new Date(fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", year: "2-digit" });
 }
@@ -1706,6 +1712,8 @@ function FilaNueva({
   const [fecha, setFecha] = useState(hoyBogota());
   const [referencia, setReferencia] = useState("");
   const [persona, setPersona] = useState("");
+  // si se carga sin referencia, se le pone esta (y se cambia después de cada carga)
+  const [refAuto, setRefAuto] = useState(generarReferencia);
   const [cuentaDestino, setCuentaDestino] = useState(""); // a qué cuenta del cliente se le pagó (opcional)
   // Western Union: se anota el MTCN y el movimiento nace en proceso de confirmación (Western tarda en verificar)
   const [mtcn, setMtcn] = useState("");
@@ -2190,7 +2198,10 @@ function FilaNueva({
   const llevaConfirmacion = esWestern || (enConfirmaciones && !resta && esZelle);
   // en Confirmaciones, una Compra que no es por Western entra confirmada de una vez: pasa directo a Taquilla
   const confirmadaDirecto = enConfirmaciones && !resta && !llevaConfirmacion;
-  const personaCompleta = [persona.trim(), nMtcn ? `MTCN ${nMtcn}` : ""].filter(Boolean).join(" ");
+  // En Confirmaciones todo movimiento lleva referencia: si no se escribió (ni hay MTCN), se le genera una
+  const faltaReferencia =
+    enConfirmaciones && nMtcn.length < 6 && !codigosDeReferencia(pidePersona ? persona : (referencia.split(SEPARADOR_PERSONA)[1] ?? "")).length;
+  const personaCompleta = [faltaReferencia && pidePersona ? refAuto : "", persona.trim(), nMtcn ? `MTCN ${nMtcn}` : ""].filter(Boolean).join(" ");
   // con varias capturas hay varias referencias: ninguna puede estar ya registrada
   const numerosMovimiento = nMtcn.length >= 4 ? [nMtcn] : pidePersona ? codigosDeReferencia(persona) : [];
   const numeroMovimiento = numerosMovimiento[0] ?? null;
@@ -2212,14 +2223,11 @@ function FilaNueva({
   const avisoRepetido = (m: CaptureParecido, numero: string | null = numeroMovimiento) =>
     `${m.exacta ? "Ya hay un movimiento con la referencia" : "Hay un movimiento con una referencia parecida a"} ${numero}${canalDelBloqueo && m.canal_nombre ? ` por ${m.canal_nombre.replace(/_/g, " ")}` : ""}: "${m.descripcion}" de ${m.tercero_nombre}, del ${fechaCorta(m.fecha)}.`;
   const personaObligatoria = pidePersona && /zelle/i.test(referencia);
-  // En Confirmaciones todo movimiento lleva la referencia de la transferencia (o el MTCN): sin ella no se guarda
-  const faltaReferencia =
-    enConfirmaciones && nMtcn.length < 6 && !codigosDeReferencia(pidePersona ? persona : (referencia.split(SEPARADOR_PERSONA)[1] ?? "")).length;
   // Confirmaciones: si no se escribe la operación, es "Compra Nequi" / "Venta Zelle"… según el botón y el medio del cliente.
   // (La referencia de la transferencia es el otro casillero: llenar ese no tiene que pedir este.)
   const medioDelCliente = medioMov.nombre === "SIN_BANCO" ? "" : medioMov.nombre.toLowerCase().replace(/_/g, " ").replace(/(^|\s)\S/g, (l) => l.toUpperCase());
   const operacionPorDefecto = `${resta ? "Venta" : "Compra"}${medioDelCliente ? ` ${medioDelCliente}` : ""}`;
-  const referenciaFinal = referencia.trim() || (enConfirmaciones ? operacionPorDefecto : "");
+  const referenciaFinal = (referencia.trim() || (enConfirmaciones ? operacionPorDefecto : "")) + (faltaReferencia && !pidePersona ? ` ${refAuto}` : "");
   const sinSigno = (v: string) => v.replace(/^-/, "");
   // Se escribió una tasa distinta a la que venía puesta
   const tasaModificada = !esPorcentaje && !enCobro && !!nEscrita && /[1-9]/.test(nEscrita) && nEscrita !== (recientes.tasaHabitual ?? "");
@@ -2395,10 +2403,17 @@ function FilaNueva({
 
   /** Varias transferencias: una referencia no puede ir dos veces en la lista, y lo parecido se compara con su capture. */
   async function revisarVarias() {
-    const sinRef = transferencias.findIndex((t) => !codigosDeReferencia(t.referencia).length);
-    if (enConfirmaciones && sinRef >= 0) {
-      setError(`Falta la referencia de la transferencia ${sinRef + 1}. Sin referencia no se puede guardar.`);
-      return false;
+    // la transferencia que no trae referencia se carga con una generada (se ve en la lista)
+    if (enConfirmaciones && transferencias.some((t) => !codigosDeReferencia(t.referencia).length)) {
+      const usadas = new Set<string>();
+      for (const t of transferencias) {
+        if (codigosDeReferencia(t.referencia).length) continue;
+        let nueva = generarReferencia();
+        while (usadas.has(nueva)) nueva = generarReferencia();
+        usadas.add(nueva);
+        t.referencia = [nueva, t.referencia.trim()].filter(Boolean).join(" ");
+      }
+      setTransferencias([...transferencias]);
     }
     const refs = referenciasVarias ? referenciasVarias.split("|") : [];
     if (new Set(refs.map((r) => r.toLowerCase())).size < refs.length) {
@@ -2483,6 +2498,8 @@ function FilaNueva({
       setVarias(false);
       setReferencia(referenciaPuesta);
       setPersona("");
+    setRefAuto(generarReferencia());
+      setRefAuto(generarReferencia());
       setCuentaDestino("");
       setMtcn("");
       onGuardado({ monto: r.totalEnviado, descripcion: `${referenciaFinal}${SEPARADOR_PERSONA}${refs.join(" / ")}`, texto });
@@ -2636,6 +2653,8 @@ function FilaNueva({
       setPago(PAGO_POR_TAQUILLA);
       setReferencia(referenciaPuesta);
       setPersona("");
+    setRefAuto(generarReferencia());
+      setRefAuto(generarReferencia());
       setCuentaDestino("");
       setMtcn("");
       setConfirmada(false);
@@ -2653,7 +2672,6 @@ function FilaNueva({
   }
 
   async function guardarRepartido() {
-    if (faltaReferencia) return setError("Falta la referencia de la transferencia (el número del comprobante). Sin referencia no se puede guardar.");
     if (personaObligatoria && persona.trim().length < 2) return setError("Si es por Zelle hace falta el nombre de quien envió la transferencia.");
     if (esWestern && nMtcn.length < 6) return setError("Por Western Union hace falta el MTCN (el número de referencia del envío).");
     if (cantidad.trim() && !nCantidad) return setError("La cantidad no es un número válido.");
@@ -2761,6 +2779,8 @@ function FilaNueva({
       setPartes(partesIniciales("COP", "VES"));
       setReferencia(referenciaPuesta);
       setPersona("");
+    setRefAuto(generarReferencia());
+      setRefAuto(generarReferencia());
       setCuentaDestino("");
       setMtcn("");
       setConfirmada(false);
@@ -2813,7 +2833,6 @@ function FilaNueva({
           : 'Escribí en "Referencia" qué es el movimiento (ej. Venta de Zelle, Abono efectivo).'
       );
     }
-    if (faltaReferencia) return setError("Falta la referencia de la transferencia (el número del comprobante). Sin referencia no se puede guardar.");
     if (personaObligatoria && persona.trim().length < 2) return setError("Si es por Zelle hace falta el nombre de quien envió la transferencia.");
     if (esWestern && nMtcn.length < 6) return setError("Por Western Union hace falta el MTCN (el número de referencia del envío).");
     if (cantidad.trim() && !nCantidad) return setError("La cantidad no es un número válido.");
@@ -3011,6 +3030,7 @@ function FilaNueva({
     setSinComision(false);
     setReferencia(referenciaPuesta);
     setPersona("");
+    setRefAuto(generarReferencia());
     setCuentaDestino("");
     setMtcn("");
     setConfirmada(false);
@@ -3470,7 +3490,7 @@ function FilaNueva({
         </label>
         {pidePersona && (
           <label className="cc-c-persona">
-            {enConfirmaciones ? "Referencia de la transferencia y quién envió" : `Descripción${personaObligatoria ? " (quién envió)" : ""}`}
+            {enConfirmaciones ? "Referencia de la transferencia y quién envió (si se deja vacía, se genera una)" : `Descripción${personaObligatoria ? " (quién envió)" : ""}`}
             <input
               value={persona}
               onChange={(e) => setPersona(e.target.value)}
