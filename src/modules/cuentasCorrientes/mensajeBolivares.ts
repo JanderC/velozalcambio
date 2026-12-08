@@ -76,3 +76,62 @@ export function mensajeBolivares(d: {
     d.enProceso ? "En breves minutos estará disponible. ¡Cualquier duda nos avisa!" : "Ya se encuentra disponible para recoger. ¡Cualquier duda nos avisa!",
   ].join("\n");
 }
+
+// Confirmaciones: el mensaje al cliente cuando la operación fue en USDT.
+//   Transferencia USDT confirmada!
+//   Estimado(a) Angela Jaimes:
+//   Id. de orden: 470130150371991552
+//   Fecha y hora: 08/12/2026 - 3:30 PM
+//   Destinatario: Velozalduar
+//   Monto enviado: 800 USDT
+//   Tasa: 3.900
+//   Recibe: $3.120.000
+//   Estado: Acreditado en cuenta spot. Por favor verifique su saldo y confírmenos recepción. ¡Gracias por operar con nosotros!
+
+const SUFIJO_DIVISION_USDT = / \(([\d.,]+) USDT a ([\d.,]+)\)/i;
+
+/** Si el movimiento fue en USDT: cuántos USDT y la tasa (dividida o no). null si no lo fue. */
+export function datosUsdt(
+  m: Pick<FilaEstadoCuenta, "descripcion" | "cantidad_base" | "tasa" | "tasa_es_porcentaje" | "moneda_base_codigo" | "monto">,
+  monedaCuenta: string
+): { usdt: string; tasa: string | null; dividio: boolean } | null {
+  const descripcion = m.descripcion ?? "";
+  const div = SUFIJO_DIVISION_USDT.exec(descripcion);
+  if (div) {
+    const usdt = leerNumero(div[1]!);
+    return usdt ? { usdt, tasa: leerNumero(div[2]!), dividio: true } : null;
+  }
+  // la cuenta misma es en USDT: lo enviado es el monto, sin tasa
+  if (monedaCuenta === "USDT") return { usdt: m.monto.replace(/^-/, ""), tasa: null, dividio: false };
+  if (!m.cantidad_base || !m.tasa) return null;
+  const enUsdt = m.moneda_base_codigo ? m.moneda_base_codigo === "USDT" : /usdt|binance/i.test(descripcion);
+  return enUsdt ? { usdt: m.cantidad_base.replace(/^-/, ""), tasa: m.tasa, dividio: false } : null;
+}
+
+export function mensajeUsdt(d: {
+  nombre: string;
+  enProceso: boolean;
+  orden: string; // la referencia, sin "Ref:"
+  fechaHora: string;
+  destinatario: string | null;
+  usdt: string;
+  tasa: string | null; // ya escrita como se muestra (3.900, ÷ 0,25, -2%)
+  recibe: string | null; // ya con su símbolo; null si la cuenta es en USDT
+}) {
+  const f = new Date(d.fechaHora);
+  const fecha = f.toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", year: "numeric" });
+  const hora = f.toLocaleTimeString("en-US", { timeZone: "America/Bogota", hour: "numeric", minute: "2-digit" });
+  return [
+    d.enProceso ? "Transferencia USDT en proceso de confirmación" : "Transferencia USDT confirmada!",
+    `Estimado(a) ${d.nombre}:`,
+    ...(d.orden && d.orden !== "—" ? [`Id. de orden: ${d.orden}`] : []),
+    `Fecha y hora: ${fecha} - ${hora}`,
+    ...(d.destinatario?.trim() ? [`Destinatario: ${d.destinatario.trim()}`] : []),
+    `Monto enviado: ${formatearMonto(d.usdt)} USDT`,
+    ...(d.tasa ? [`Tasa: ${d.tasa}`] : []),
+    ...(d.recibe ? [`Recibe: ${d.recibe}`] : []),
+    d.enProceso
+      ? "Estado: En proceso de confirmación. En breves minutos le avisamos. ¡Gracias por operar con nosotros!"
+      : "Estado: Acreditado en cuenta spot. Por favor verifique su saldo y confírmenos recepción. ¡Gracias por operar con nosotros!",
+  ].join("\n");
+}

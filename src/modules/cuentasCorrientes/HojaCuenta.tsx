@@ -61,7 +61,7 @@ import { Modal } from "../../components/common/Modal";
 import { CuentaDesconocidaModal, esCuentaVenezolana, type CuentasDelCapture } from "./CuentaDesconocidaModal";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
-import { datosBolivares, mensajeBolivares } from "./mensajeBolivares";
+import { datosBolivares, datosUsdt, mensajeBolivares, mensajeUsdt } from "./mensajeBolivares";
 import { dividirDecimales, factorDeComision, formatearMonto, leerNumero, multiplicarDecimales, pctDeComision, sumarDecimales } from "../../utils/montos";
 import { alAbrirWhatsApp, enlaceWhatsApp } from "../../utils/whatsapp";
 import { leerCapturas, unirImagenes } from "./comprobantesVarios";
@@ -695,7 +695,25 @@ export function HojaCuenta({
     // operación en bolívares: su propio formato (monto en Bs, tasa, lo que recibe y el beneficiario)
     if (esConfirmaciones && (a.sentido === "proceso" || a.sentido === "confirmada" || a.sentido === "retiro")) {
       const mov = a.id != null ? estado?.movimientos.find((x) => x.id === a.id) : undefined;
-      const datos = datosBolivares(mov ?? { descripcion: a.descripcion, cantidad_base: null, tasa: null, tasa_es_porcentaje: false, moneda_base_codigo: null });
+      const base = mov ?? { descripcion: a.descripcion, cantidad_base: null, tasa: null, tasa_es_porcentaje: false, moneda_base_codigo: null, monto: a.monto };
+      // operación en USDT: su propio formato (orden, hora, lo enviado y lo que recibe)
+      const usdt = datosUsdt(base, cuenta.moneda_codigo);
+      if (usdt)
+        return mensajeUsdt({
+          nombre: cuenta.tercero_nombre,
+          enProceso: a.sentido === "proceso",
+          orden: lineaRef.replace(/^Ref:\s*/, ""),
+          fechaHora: mov?.created_at ?? new Date().toISOString(),
+          destinatario: mov?.cuenta_destino ?? null,
+          usdt: usdt.usdt,
+          tasa: !usdt.tasa
+            ? null
+            : usdt.dividio
+              ? `÷ ${formatearMonto(usdt.tasa)}`
+              : tasaTexto(usdt.tasa, !!mov?.tasa_es_porcentaje, !!mov?.comision_descontada, !!mov?.comision_incluida),
+          recibe: cuenta.moneda_codigo === "USDT" ? null : monto,
+        });
+      const datos = datosBolivares(base);
       if (datos)
         return mensajeBolivares({
           nombre: cuenta.tercero_nombre,
