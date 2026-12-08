@@ -194,3 +194,65 @@ export function mensajeZelle(d: {
     d.enProceso ? "Pago por Zelle en proceso de confirmación. En breves minutos le avisamos." : "Pago enviado por Zelle exitosamente. ¡Cualquier duda nos avisa!",
   ].join("\n");
 }
+
+// Confirmaciones: el mensaje al cliente cuando lo que llegó fueron pesos (Nequi, Bancolombia, consignación…).
+//   ¡Fondos recibidos y confirmados! ✅
+//   Estimado(a) Angela Jaimes:
+//   Fecha: 07/12/2026
+//   Refs: M11065224 / M11065225
+//   Total recibido: $310.000
+//   Tasa: 3.900
+//   Recibe: 79,49 USD
+//   Beneficiario: Pausolino Sanchez Torres (0102****8511)
+//   Estado: confirmado y disponible para recoger.
+//
+//   ¡Gracias por confiar en Veloz al Cambio!
+
+const SUFIJO_DIVISION_COP = / \(([\d.,]+) COP a ([\d.,]+)\)/i;
+
+/** Si lo que llegó fueron pesos: cuántos y la tasa (o comisión). null si fue otra moneda. */
+export function datosPesos(
+  m: Pick<FilaEstadoCuenta, "descripcion" | "cantidad_base" | "tasa" | "tasa_es_porcentaje" | "moneda_base_codigo" | "monto">,
+  monedaCuenta: string
+): { pesos: string; tasa: string | null; dividio: boolean; porcentaje: boolean } | null {
+  const descripcion = m.descripcion ?? "";
+  const div = SUFIJO_DIVISION_COP.exec(descripcion);
+  if (div) {
+    const pesos = leerNumero(div[1]!);
+    return pesos ? { pesos, tasa: leerNumero(div[2]!), dividio: true, porcentaje: false } : null;
+  }
+  if (m.cantidad_base && m.tasa) {
+    // la cantidad está en pesos si se eligió COP, o si es una comisión en una cuenta en pesos
+    const enPesos = m.moneda_base_codigo ? m.moneda_base_codigo === "COP" : m.tasa_es_porcentaje && monedaCuenta === "COP";
+    return enPesos ? { pesos: m.cantidad_base.replace(/^-/, ""), tasa: m.tasa, dividio: false, porcentaje: m.tasa_es_porcentaje } : null;
+  }
+  // cuenta en pesos sin tasa: lo recibido es el monto
+  if (monedaCuenta === "COP" && !m.cantidad_base) return { pesos: m.monto.replace(/^-/, ""), tasa: null, dividio: false, porcentaje: false };
+  return null;
+}
+
+export function mensajePesos(d: {
+  nombre: string;
+  enProceso: boolean;
+  fecha: string;
+  refs: string; // "M11065224 / M11065225" (sin "Ref:")
+  pesos: string;
+  tasa: string | null; // ya escrita como se muestra
+  recibe: string | null; // ya con su moneda; null si es lo mismo que lo recibido
+  beneficiario: string | null;
+}) {
+  const fecha = new Date(d.fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", year: "numeric" });
+  return [
+    d.enProceso ? "¡Fondos recibidos! ⏳" : "¡Fondos recibidos y confirmados! ✅",
+    `Estimado(a) ${d.nombre}:`,
+    `Fecha: ${fecha}`,
+    ...(d.refs && d.refs !== "—" ? [`${d.refs.includes("/") ? "Refs" : "Ref"}: ${d.refs}`] : []),
+    `Total recibido: $${formatearMonto(d.pesos)}`,
+    ...(d.tasa ? [`Tasa: ${d.tasa}`] : []),
+    ...(d.recibe ? [`Recibe: ${d.recibe}`] : []),
+    ...(d.beneficiario?.trim() ? [`Beneficiario: ${taparCuentas(d.beneficiario.trim())}`] : []),
+    d.enProceso ? "Estado: en proceso de confirmación. En breves minutos le avisamos." : "Estado: confirmado y disponible para recoger.",
+    "",
+    "¡Gracias por confiar en Veloz al Cambio!",
+  ].join("\n");
+}

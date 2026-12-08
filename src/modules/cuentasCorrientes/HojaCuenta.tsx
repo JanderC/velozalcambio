@@ -61,7 +61,7 @@ import { Modal } from "../../components/common/Modal";
 import { CuentaDesconocidaModal, esCuentaVenezolana, type CuentasDelCapture } from "./CuentaDesconocidaModal";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
-import { datosBolivares, datosUsdt, datosZelle, mensajeBolivares, mensajeUsdt, mensajeZelle } from "./mensajeBolivares";
+import { datosBolivares, datosPesos, datosUsdt, datosZelle, mensajeBolivares, mensajePesos, mensajeUsdt, mensajeZelle } from "./mensajeBolivares";
 import { dividirDecimales, factorDeComision, formatearMonto, leerNumero, multiplicarDecimales, pctDeComision, sumarDecimales } from "../../utils/montos";
 import { alAbrirWhatsApp, enlaceWhatsApp } from "../../utils/whatsapp";
 import { leerCapturas, unirImagenes } from "./comprobantesVarios";
@@ -667,6 +667,12 @@ export function HojaCuenta({
     const anotado = (descripcion.split(SEPARADOR_PERSONA)[1] ?? "").replace(/ \([\d.,]+ [A-Z]{3,5} a [\d.,]+\)$/, "");
     return `Ref: ${mtcn ? `MTCN ${mtcn}` : (codigosDeReferencia(anotado).join(" / ") || "—")}`;
   }
+  // la tasa de una operación en pesos como se le muestra al cliente: 3.900, ÷ 3.900 o -4% (comisión)
+  function textoTasaPesos(d: { tasa: string | null; dividio: boolean; porcentaje: boolean }, mov?: FilaEstadoCuenta) {
+    if (!d.tasa) return null;
+    if (d.dividio) return `÷ ${formatearMonto(d.tasa)}`;
+    return d.porcentaje ? tasaTexto(d.tasa, true, !!mov?.comision_descontada, !!mov?.comision_incluida) : formatearMonto(d.tasa);
+  }
   function construirAviso(a: Aviso) {
     // solo lo que se está confirmando: lo viejo que tenga pendiente no va en el mensaje
     return armarAviso(a);
@@ -730,6 +736,19 @@ export function HojaCuenta({
           simboloCuenta: cuenta.moneda_codigo === "COP" || cuenta.moneda_codigo === "USD" ? "$" : cuenta.moneda_codigo,
           beneficiario: mov?.cuenta_destino ?? null,
         });
+      // llegaron pesos (Nequi, Bancolombia…): "Fondos recibidos y confirmados"
+      const pesos = datosPesos(base, cuenta.moneda_codigo);
+      if (pesos)
+        return mensajePesos({
+          nombre: cuenta.tercero_nombre,
+          enProceso: a.sentido === "proceso",
+          fecha: mov?.fecha ?? new Date().toISOString(),
+          refs: lineaRef.replace(/^Ref:\s*/, ""),
+          pesos: pesos.pesos,
+          tasa: textoTasaPesos(pesos, mov),
+          recibe: pesos.tasa ? monto : null,
+          beneficiario: mov?.cuenta_destino ?? null,
+        });
     }
     if (a.sentido === "proceso") return aviso("la operación está en proceso de confirmación.", lineaRef, `Monto: ${monto}`, "En breves minutos estará disponible");
     // en Confirmaciones una Compra que no quedó pendiente entra ya confirmada
@@ -777,6 +796,26 @@ export function HojaCuenta({
       : [];
   function construirAvisoDeVarias(movs: FilaEstadoCuenta[]) {
     const plata = (v: string) => `${simbolo}${formatearMonto(v)}${sufijo}`;
+    // todas llegaron en pesos: un solo mensaje "Fondos recibidos" con todas las referencias y el total
+    const enPesos = movs.map((m) => datosPesos(m, cuenta.moneda_codigo));
+    if (esConfirmaciones && enPesos.every(Boolean)) {
+      const datos = enPesos as NonNullable<(typeof enPesos)[number]>[];
+      const tasas = [...new Set(datos.map((d, i) => textoTasaPesos(d, movs[i])))];
+      const conTasa = datos.some((d) => d.tasa);
+      return mensajePesos({
+        nombre: cuenta.tercero_nombre,
+        enProceso: sentidoUltima === "proceso",
+        fecha: movs[movs.length - 1]!.fecha,
+        refs: movs
+          .map((m) => refDeDescripcion(m.descripcion ?? m.tipo).replace(/^Ref:\s*/, ""))
+          .filter((r) => r !== "—")
+          .join(" / "),
+        pesos: datos.reduce((suma, d) => sumarDecimales(suma, d.pesos), "0"),
+        tasa: tasas.length === 1 ? tasas[0]! : null,
+        recibe: conTasa ? plata(movs.reduce((suma, m) => sumarDecimales(suma, m.monto), "0")) : null,
+        beneficiario: movs.find((m) => m.cuenta_destino?.trim())?.cuenta_destino ?? null,
+      });
+    }
     const cuerpo = movs.map((m) => `${refDeDescripcion(m.descripcion ?? m.tipo)} · ${plata(m.monto)}`).join("\n");
     const total = plata(movs.reduce((suma, m) => sumarDecimales(suma, m.monto), "0"));
     return sentidoUltima === "proceso"
