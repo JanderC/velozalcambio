@@ -86,7 +86,7 @@ export function mensajeBolivares(d: {
 //   Monto enviado: 800 USDT
 //   Tasa: 3.900
 //   Recibe: $3.120.000
-//   Estado: Operación confirmada. Por favor verifique su saldo y confírmenos recepción. ¡Gracias por operar con nosotros!
+//   Operación confirmada. ¡Gracias por operar con nosotros!
 
 const SUFIJO_DIVISION_USDT = / \(([\d.,]+) USDT a ([\d.,]+)\)/i;
 
@@ -132,7 +132,7 @@ export function mensajeUsdt(d: {
     ...(d.recibe ? [`Recibe: ${d.recibe}`] : []),
     d.enProceso
       ? "Estado: En proceso de confirmación. En breves minutos le avisamos. ¡Gracias por operar con nosotros!"
-      : "Estado: Operación confirmada. Por favor verifique su saldo y confírmenos recepción. ¡Gracias por operar con nosotros!",
+      : "Operación confirmada. ¡Gracias por operar con nosotros!",
   ].join("\n");
 }
 
