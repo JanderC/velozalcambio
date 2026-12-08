@@ -2212,6 +2212,9 @@ function FilaNueva({
   const avisoRepetido = (m: CaptureParecido, numero: string | null = numeroMovimiento) =>
     `${m.exacta ? "Ya hay un movimiento con la referencia" : "Hay un movimiento con una referencia parecida a"} ${numero}${canalDelBloqueo && m.canal_nombre ? ` por ${m.canal_nombre.replace(/_/g, " ")}` : ""}: "${m.descripcion}" de ${m.tercero_nombre}, del ${fechaCorta(m.fecha)}.`;
   const personaObligatoria = pidePersona && /zelle/i.test(referencia);
+  // En Confirmaciones todo movimiento lleva la referencia de la transferencia (o el MTCN): sin ella no se guarda
+  const faltaReferencia =
+    enConfirmaciones && nMtcn.length < 6 && !codigosDeReferencia(pidePersona ? persona : (referencia.split(SEPARADOR_PERSONA)[1] ?? "")).length;
   // Confirmaciones: si no se escribe la operación, es "Compra Nequi" / "Venta Zelle"… según el botón y el medio del cliente.
   // (La referencia de la transferencia es el otro casillero: llenar ese no tiene que pedir este.)
   const medioDelCliente = medioMov.nombre === "SIN_BANCO" ? "" : medioMov.nombre.toLowerCase().replace(/_/g, " ").replace(/(^|\s)\S/g, (l) => l.toUpperCase());
@@ -2392,6 +2395,11 @@ function FilaNueva({
 
   /** Varias transferencias: una referencia no puede ir dos veces en la lista, y lo parecido se compara con su capture. */
   async function revisarVarias() {
+    const sinRef = transferencias.findIndex((t) => !codigosDeReferencia(t.referencia).length);
+    if (enConfirmaciones && sinRef >= 0) {
+      setError(`Falta la referencia de la transferencia ${sinRef + 1}. Sin referencia no se puede guardar.`);
+      return false;
+    }
     const refs = referenciasVarias ? referenciasVarias.split("|") : [];
     if (new Set(refs.map((r) => r.toLowerCase())).size < refs.length) {
       setError("Hay una referencia que está dos veces en esta lista: corregila antes de cargar.");
@@ -2645,6 +2653,7 @@ function FilaNueva({
   }
 
   async function guardarRepartido() {
+    if (faltaReferencia) return setError("Falta la referencia de la transferencia (el número del comprobante). Sin referencia no se puede guardar.");
     if (personaObligatoria && persona.trim().length < 2) return setError("Si es por Zelle hace falta el nombre de quien envió la transferencia.");
     if (esWestern && nMtcn.length < 6) return setError("Por Western Union hace falta el MTCN (el número de referencia del envío).");
     if (cantidad.trim() && !nCantidad) return setError("La cantidad no es un número válido.");
@@ -2804,6 +2813,7 @@ function FilaNueva({
           : 'Escribí en "Referencia" qué es el movimiento (ej. Venta de Zelle, Abono efectivo).'
       );
     }
+    if (faltaReferencia) return setError("Falta la referencia de la transferencia (el número del comprobante). Sin referencia no se puede guardar.");
     if (personaObligatoria && persona.trim().length < 2) return setError("Si es por Zelle hace falta el nombre de quien envió la transferencia.");
     if (esWestern && nMtcn.length < 6) return setError("Por Western Union hace falta el MTCN (el número de referencia del envío).");
     if (cantidad.trim() && !nCantidad) return setError("La cantidad no es un número válido.");
@@ -3460,7 +3470,7 @@ function FilaNueva({
         </label>
         {pidePersona && (
           <label className="cc-c-persona">
-            {enConfirmaciones ? `Referencia de la transferencia y quién envió${personaObligatoria ? "" : " (opcional)"}` : `Descripción${personaObligatoria ? " (quién envió)" : ""}`}
+            {enConfirmaciones ? "Referencia de la transferencia y quién envió" : `Descripción${personaObligatoria ? " (quién envió)" : ""}`}
             <input
               value={persona}
               onChange={(e) => setPersona(e.target.value)}
