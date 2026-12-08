@@ -667,27 +667,9 @@ export function HojaCuenta({
     const anotado = (descripcion.split(SEPARADOR_PERSONA)[1] ?? "").replace(/ \([\d.,]+ [A-Z]{3,5} a [\d.,]+\)$/, "");
     return `Ref: ${mtcn ? `MTCN ${mtcn}` : (codigosDeReferencia(anotado).join(" / ") || "—")}`;
   }
-  // Lo que el cliente ya tenía por retirar en taquilla (de otros días): va en el mismo mensaje, con el total.
-  //   Pendiente por retirar de antes:
-  //   Ref: WFCT22RX95BR / WFCT22RX8G9H · 2.000,01 USD (20/10)
-  //   Total para retirar: 4.474,04 USD
-  function conPendientes(texto: string, a: Aviso, excluir: number[]) {
-    if (!esConfirmaciones || (a.sentido !== "retiro" && a.sentido !== "confirmada" && a.sentido !== "proceso")) return texto;
-    const listos = (estado?.porPagar ?? []).filter((p) => p.estado_confirmacion !== "EN_PROCESO" && /[1-9]/.test(p.monto));
-    const antes = listos.filter((p) => !excluir.includes(p.id));
-    if (!antes.length) return texto;
-    const plata = (v: string) => `${simbolo}${formatearMonto(v)}${sufijo}`;
-    const lineas = antes.map((p) => `${refDeDescripcion(p.descripcion ?? "")} · ${plata(p.monto)} (${fechaCorta(p.fecha)})`);
-    const sumaAntes = antes.reduce((s, p) => sumarDecimales(s, p.monto), "0");
-    if (a.sentido === "proceso") return `${texto}\n\nAdemás tiene disponible para retirar:\n${lineas.join("\n")}${antes.length > 1 ? `\nTotal: ${plata(sumaAntes)}` : ""}`;
-    // lo de esta operación que queda para retirar: si la hoja ya se recargó, lo que dice la lista; si no, lo del aviso
-    const estas = listos.filter((p) => excluir.includes(p.id));
-    const yaPagada = excluir.length > 0 && excluir.every((id) => estado?.movimientos.find((m) => m.id === id)?.pagado_en);
-    const ahora = estas.length ? estas.reduce((s, p) => sumarDecimales(s, p.monto), "0") : yaPagada ? "0" : (a.porRetirar ?? a.monto);
-    return `${texto}\n\nPendiente por retirar de antes:\n${lineas.join("\n")}\n\nTotal para retirar: ${plata(sumarDecimales(sumaAntes, ahora))}`;
-  }
   function construirAviso(a: Aviso) {
-    return conPendientes(armarAviso(a), a, a.ids ?? (a.id != null ? [a.id] : []));
+    // solo lo que se está confirmando: lo viejo que tenga pendiente no va en el mensaje
+    return armarAviso(a);
   }
   function armarAviso(a: Aviso) {
     if (a.texto) return a.texto; // el mensaje ya armado (varias operaciones juntas)
