@@ -240,6 +240,7 @@ export function mensajePesos(d: {
   tasa: string | null; // ya escrita como se muestra
   recibe: string | null; // ya con su moneda; null si es lo mismo que lo recibido
   beneficiario: string | null;
+  enBolivares?: boolean; // recibe bolívares: se le transfieren, no se retiran en taquilla
 }) {
   const fecha = new Date(d.fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", year: "numeric" });
   return [
@@ -251,7 +252,11 @@ export function mensajePesos(d: {
     ...(d.tasa ? [`Tasa: ${d.tasa}`] : []),
     ...(d.recibe ? [`Recibe: ${d.recibe}`] : []),
     ...(d.beneficiario?.trim() ? [`Beneficiario: ${taparCuentas(d.beneficiario.trim())}`] : []),
-    d.enProceso ? "Estado: en proceso de confirmación. En breves minutos le avisamos." : "Estado: confirmado y disponible para recoger.",
+    d.enProceso
+      ? "Estado: en proceso de confirmación. En breves minutos le avisamos."
+      : d.enBolivares
+        ? "Estado: confirmado. Los bolívares se le envían por transferencia."
+        : "Estado: confirmado y disponible para recoger.",
     "",
     "¡Gracias por confiar en Veloz al Cambio!",
   ].join("\n");

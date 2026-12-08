@@ -398,6 +398,7 @@ interface RegistrarMovimientoInput {
   tasa?: string;
   tasaEsPorcentaje?: boolean;
   estadoConfirmacion?: "EN_PROCESO" | "CONFIRMADA"; // la transferencia entra confirmada o queda pendiente
+  pagoAparte?: boolean; // se le paga enseguida desde una cuenta de la empresa: en bolívares no se da por pagada sola
   comisionDescontada?: boolean; // cantidad - comisión %: la tasa va como factor (4% -> "0.96")
   comisionIncluida?: boolean; // el % ya venía sumado en lo enviado: cantidad ÷ (1 + %)
   canalMovimientoId?: number; // Confirmaciones: el medio de ESTE movimiento (el cliente es uno solo, el medio va por movimiento)

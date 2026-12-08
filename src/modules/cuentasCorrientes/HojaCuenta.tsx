@@ -740,6 +740,7 @@ export function HojaCuenta({
       const pesos = datosPesos(base, cuenta.moneda_codigo);
       if (pesos)
         return mensajePesos({
+          enBolivares: cuenta.moneda_codigo === "VES",
           nombre: cuenta.tercero_nombre,
           enProceso: a.sentido === "proceso",
           fecha: mov?.fecha ?? new Date().toISOString(),
@@ -803,6 +804,7 @@ export function HojaCuenta({
       const tasas = [...new Set(datos.map((d, i) => textoTasaPesos(d, movs[i])))];
       const conTasa = datos.some((d) => d.tasa);
       return mensajePesos({
+        enBolivares: cuenta.moneda_codigo === "VES",
         nombre: cuenta.tercero_nombre,
         enProceso: sentidoUltima === "proceso",
         fecha: movs[movs.length - 1]!.fecha,
@@ -2619,6 +2621,7 @@ function FilaNueva({
         ...formulaMov,
         totalEnviado: r.totalEnviado,
         cuentaDestino: cuentaDestino.trim() || undefined,
+        pagoAparte: !!pagarCon || !!pagarParte,
         ...(llevaConfirmacion
           ? { estadoConfirmacion: confirmada ? ("CONFIRMADA" as const) : ("EN_PROCESO" as const) }
           : confirmadaDirecto
@@ -2759,6 +2762,7 @@ function FilaNueva({
                 { cantidadBase: `${signo}${c.cantidad!}`, tasa: factorDeComision(c.tasa, !!c.incluida), tasaEsPorcentaje: true, comisionDescontada: true, comisionIncluida: !!c.incluida }
               : { monto: `${signo}${c.total!}` }),
           cuentaDestino: cuentaDestino.trim() || undefined,
+          pagoAparte: !!pagoDe(i),
           ...(llevaConfirmacion
             ? { estadoConfirmacion: confirmada ? ("CONFIRMADA" as const) : ("EN_PROCESO" as const) }
             : confirmadaDirecto
@@ -3081,6 +3085,7 @@ function FilaNueva({
       fecha: fecha === hoyBogota() ? undefined : `${fecha}T12:00:00-05:00`,
       ...(conTasa && !enCobro ? { cantidadBase: `${signo}${sinSigno(nCantidad!)}`, tasa: nTasa!, tasaEsPorcentaje: esPorcentaje, comisionDescontada: esPorcentaje && comisionDescuenta, comisionIncluida: incluida, ...(convierte ? { monedaBaseId: monedaCantidad?.id } : {}) } : { monto: montoConSigno }),
       cuentaDestino: cuentaDestino.trim() || undefined,
+      pagoAparte: !!pagarCon || !!pagarParte,
       ...(llevaConfirmacion
         ? { estadoConfirmacion: confirmada ? ("CONFIRMADA" as const) : ("EN_PROCESO" as const) }
         : confirmadaDirecto
