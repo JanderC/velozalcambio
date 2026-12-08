@@ -56,6 +56,7 @@ export interface FilaEstadoCuenta {
   descripcion: string | null;
   tipo: string;
   cantidad_base: string | null;
+  moneda_base_codigo?: string | null; // en qué moneda vino la cantidad, si se eligió (VES, USD…)
   tasa: string | null;
   tasa_es_porcentaje: boolean; // comisión en %: la tasa viene como fracción (3% = "0.03")
   cuenta_destino: string | null; // a qué cuenta del cliente se le pagó

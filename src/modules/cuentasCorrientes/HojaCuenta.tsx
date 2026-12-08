@@ -61,6 +61,7 @@ import { Modal } from "../../components/common/Modal";
 import { CuentaDesconocidaModal, esCuentaVenezolana, type CuentasDelCapture } from "./CuentaDesconocidaModal";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
+import { datosBolivares, mensajeBolivares } from "./mensajeBolivares";
 import { dividirDecimales, factorDeComision, formatearMonto, leerNumero, multiplicarDecimales, pctDeComision, sumarDecimales } from "../../utils/montos";
 import { alAbrirWhatsApp, enlaceWhatsApp } from "../../utils/whatsapp";
 import { leerCapturas, unirImagenes } from "./comprobantesVarios";
@@ -691,6 +692,22 @@ export function HojaCuenta({
       ? `\n\nReferencia: envió ${simbolo}${formatearMonto(a.enviado)}${sufijo}${a.comision && /[1-9]/.test(a.comision) ? ` · comisión ${formatearMonto(a.comision)}%` : ""}`
       : "";
     const aviso = (frase: string, ...lineas: string[]) => `Estimado(a), le informamos que ${frase}\n\n${lineas.join("\n")}${pie}`;
+    // operación en bolívares: su propio formato (monto en Bs, tasa, lo que recibe y el beneficiario)
+    if (esConfirmaciones && (a.sentido === "proceso" || a.sentido === "confirmada" || a.sentido === "retiro")) {
+      const mov = a.id != null ? estado?.movimientos.find((x) => x.id === a.id) : undefined;
+      const datos = datosBolivares(mov ?? { descripcion: a.descripcion, cantidad_base: null, tasa: null, tasa_es_porcentaje: false, moneda_base_codigo: null });
+      if (datos)
+        return mensajeBolivares({
+          nombre: cuenta.tercero_nombre,
+          enProceso: a.sentido === "proceso",
+          referencia: lineaRef,
+          fecha: mov?.fecha ?? new Date().toISOString(),
+          datos,
+          recibe: monto,
+          simboloCuenta: cuenta.moneda_codigo === "COP" || cuenta.moneda_codigo === "USD" ? "$" : cuenta.moneda_codigo,
+          beneficiario: mov?.cuenta_destino ?? null,
+        });
+    }
     if (a.sentido === "proceso") return aviso("la operación está en proceso de confirmación.", lineaRef, `Monto: ${monto}`, "En breves minutos estará disponible");
     // en Confirmaciones una Compra que no quedó pendiente entra ya confirmada
     if (a.sentido === "confirmada" || a.sentido === "retiro") return aviso("la operación ha sido confirmada.", lineaRef, `Recibe: ${monto}`, "Disponible para recoger");
