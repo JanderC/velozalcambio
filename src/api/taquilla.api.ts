@@ -1,3 +1,4 @@
+import type { LibroDeCaja } from "./cajaFuerte.api";
 import { api } from "./client";
 
 export type CodigoTaquilla = "COP" | "USD" | "EUR";
@@ -143,6 +144,15 @@ export interface HistorialTaquilla {
 }
 export function getHistorialTaquilla(desde: string, hasta: string) {
   return api.get<HistorialTaquilla>(`${base}/historial?desde=${desde}&hasta=${hasta}`);
+}
+
+/** Todo lo que entró y salió de la caja de esta taquilla, con buscador (cliente, referencia, descripción). */
+export function getMovimientosCajaTaquilla(f: { pagina: number; porPagina: number; moneda?: string; tipo?: string; buscar?: string }) {
+  const q = new URLSearchParams({ pagina: String(f.pagina), porPagina: String(f.porPagina) });
+  if (f.moneda) q.set("moneda", f.moneda);
+  if (f.tipo) q.set("tipo", f.tipo);
+  if (f.buscar?.trim()) q.set("buscar", f.buscar.trim());
+  return api.get<LibroDeCaja>(`${base}/movimientos-caja?${q.toString()}`);
 }
 
 /** Confirmar desde la taquilla una transferencia en proceso (Western, Zelle): queda en el historial de esta taquilla. */

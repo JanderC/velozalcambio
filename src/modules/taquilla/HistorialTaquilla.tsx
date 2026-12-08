@@ -5,6 +5,7 @@ import { ApiError } from "../../api/client";
 import { getHistorialTaquilla, textoMedio, type HistorialTaquilla as Historial } from "../../api/taquilla.api";
 import { formatearMonto } from "../../utils/montos";
 import { cuentaDe } from "./OperacionesTaquilla";
+import { LibroCajaTaquilla } from "./LibroCajaTaquilla";
 
 const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 function diasAtras(n: number) {
@@ -21,7 +22,7 @@ function dinero(monto: string, codigo: string | null) {
 }
 const referenciaDe = (descripcion: string | null) => (descripcion ?? "").split(" · ")[1]?.trim() || "—";
 
-type Pestana = "cierres" | "entregas" | "confirmadas" | "operaciones";
+type Pestana = "movimientos" | "cierres" | "entregas" | "confirmadas" | "operaciones";
 
 /**
  * El historial de una taquilla: sus cierres anteriores (con el cuadre de cada moneda), lo que entregó, las
@@ -30,7 +31,7 @@ type Pestana = "cierres" | "entregas" | "confirmadas" | "operaciones";
 export function HistorialTaquilla({ nombre, onCerrar }: { nombre: string; onCerrar: () => void }) {
   const [desde, setDesde] = useState(diasAtras(6));
   const [hasta, setHasta] = useState(hoy());
-  const [pestana, setPestana] = useState<Pestana>("cierres");
+  const [pestana, setPestana] = useState<Pestana>("movimientos");
   const [datos, setDatos] = useState<Historial | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -55,6 +56,7 @@ export function HistorialTaquilla({ nombre, onCerrar }: { nombre: string; onCerr
     setHasta(h);
   };
   const pestanas: { id: Pestana; texto: string; n: number | undefined }[] = [
+    { id: "movimientos", texto: "Movimientos de caja", n: undefined },
     { id: "cierres", texto: "Cierres", n: datos?.cierres.length },
     { id: "entregas", texto: "Entregadas", n: datos?.entregas.length },
     { id: "confirmadas", texto: "Transferencias confirmadas", n: datos?.confirmadas.length },
@@ -64,30 +66,33 @@ export function HistorialTaquilla({ nombre, onCerrar }: { nombre: string; onCerr
   return (
     <Modal titulo={`Historial · ${nombre}`} ancho="ancho" onCerrar={onCerrar}>
       <div className="tqh">
-        <div className="tqh-rango">
-          <label>
-            Desde
-            <input type="date" value={desde} max={hasta} onChange={(e) => e.target.value && setDesde(e.target.value)} />
-          </label>
-          <label>
-            Hasta
-            <input type="date" value={hasta} min={desde} max={hoy()} onChange={(e) => e.target.value && setHasta(e.target.value)} />
-          </label>
-          <div className="tqh-rapidos">
-            <button type="button" onClick={() => rango(hoy(), hoy())}>
-              Hoy
-            </button>
-            <button type="button" onClick={() => rango(diasAtras(1), diasAtras(1))}>
-              Ayer
-            </button>
-            <button type="button" onClick={() => rango(diasAtras(6), hoy())}>
-              7 días
-            </button>
-            <button type="button" onClick={() => rango(diasAtras(29), hoy())}>
-              30 días
-            </button>
+        {/* el libro de caja busca en todo el historial: las fechas son para las otras pestañas */}
+        {pestana !== "movimientos" && (
+          <div className="tqh-rango">
+            <label>
+              Desde
+              <input type="date" value={desde} max={hasta} onChange={(e) => e.target.value && setDesde(e.target.value)} />
+            </label>
+            <label>
+              Hasta
+              <input type="date" value={hasta} min={desde} max={hoy()} onChange={(e) => e.target.value && setHasta(e.target.value)} />
+            </label>
+            <div className="tqh-rapidos">
+              <button type="button" onClick={() => rango(hoy(), hoy())}>
+                Hoy
+              </button>
+              <button type="button" onClick={() => rango(diasAtras(1), diasAtras(1))}>
+                Ayer
+              </button>
+              <button type="button" onClick={() => rango(diasAtras(6), hoy())}>
+                7 días
+              </button>
+              <button type="button" onClick={() => rango(diasAtras(29), hoy())}>
+                30 días
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         <nav className="tqh-pestanas" role="tablist">
           {pestanas.map((p) => (
@@ -99,6 +104,8 @@ export function HistorialTaquilla({ nombre, onCerrar }: { nombre: string; onCerr
 
         {error && <p className="cc-form-error">{error}</p>}
         {cargando && !datos && <p className="tqh-vacio">Cargando…</p>}
+
+        {pestana === "movimientos" && <LibroCajaTaquilla />}
 
         {datos && pestana === "cierres" && (
           <div className="tqh-lista">

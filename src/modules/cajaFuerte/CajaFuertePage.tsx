@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Vault } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, Vault } from "lucide-react";
 import { Header } from "../../components/common/Header";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
-import { getCajaFuerte, registrarMovimientoCajaFuerte, type CajaFuerte, type MonedaCajaFuerte, type MovimientoCajaFuerte } from "../../api/cajaFuerte.api";
+import { getCajaFuerte, registrarMovimientoCajaFuerte, type CajaFuerte, type MonedaCajaFuerte } from "../../api/cajaFuerte.api";
+import { TablaLibroCaja } from "./TablaLibroCaja";
 import { formatearMonto, leerNumero, sumarDecimales } from "../../utils/montos";
 import "./cajaFuerte.css";
 
@@ -40,14 +41,6 @@ function dinero(monto: string, codigo: MonedaCajaFuerte) {
   return `${negativo ? "− " : ""}${m.simbolo} ${montoFijo(negativo ? monto.slice(1) : monto)}`;
 }
 
-function fechaHora(fecha: string) {
-  const d = new Date(fecha);
-  return {
-    dia: d.toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "short", year: "numeric" }),
-    hora: d.toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "numeric", minute: "2-digit" }),
-  };
-}
-
 /** Los números de página a mostrar: siempre la primera y la última, y las vecinas de la actual. null = puntos suspensivos. */
 function paginasVisibles(actual: number, total: number): (number | null)[] {
   const cerca = new Set([1, total, actual - 1, actual, actual + 1].filter((p) => p >= 1 && p <= total));
@@ -75,6 +68,16 @@ export function CajaFuertePage() {
   const [porPagina, setPorPagina] = useState(10);
   const [filtroMoneda, setFiltroMoneda] = useState<MonedaCajaFuerte | "">("");
   const [filtroTipo, setFiltroTipo] = useState<"INGRESO" | "EGRESO" | "">("");
+  // buscador: cliente, referencia, descripción o quién lo hizo (lo que se escribe, después de una pausa)
+  const [buscar, setBuscar] = useState("");
+  const [buscado, setBuscado] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setBuscado(buscar.trim());
+      setPagina(1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [buscar]);
   // Saldos por caja: desplegable con todas las cajas; tocar una muestra sus movimientos (null = la Caja Fuerte)
   const [cajasAbierto, setCajasAbierto] = useState(false);
   const [cajaVista, setCajaVista] = useState<number | null>(null);
@@ -97,9 +100,9 @@ export function CajaFuertePage() {
     async (silencioso = false) => {
       if (!silencioso) setCargando(true);
       try {
-        const nuevos = await getCajaFuerte({ pagina, porPagina, moneda: filtroMoneda, tipo: filtroTipo, cajaId: cajaVista });
+        const nuevos = await getCajaFuerte({ pagina, porPagina, moneda: filtroMoneda, tipo: filtroTipo, cajaId: cajaVista, buscar: buscado });
         // lo que llegó desde la última lectura de esta misma vista se resalta
-        const clave = `${cajaVista}|${filtroMoneda}|${filtroTipo}`;
+        const clave = `${cajaVista}|${filtroMoneda}|${filtroTipo}|${buscado}`;
         const maximo = Math.max(0, ...nuevos.movimientos.map((m) => m.id));
         const previo = vistos.current;
         if (silencioso && previo && previo.clave === clave && pagina === 1) {
@@ -117,7 +120,7 @@ export function CajaFuertePage() {
         if (!silencioso) setCargando(false);
       }
     },
-    [pagina, porPagina, filtroMoneda, filtroTipo, cajaVista]
+    [pagina, porPagina, filtroMoneda, filtroTipo, cajaVista, buscado]
   );
   useEffect(() => {
     void cargar();
@@ -158,6 +161,8 @@ export function CajaFuertePage() {
       // se vuelve a la primera página sin filtros, donde el movimiento nuevo queda arriba y resaltado
       setFiltroMoneda("");
       setFiltroTipo("");
+      setBuscar("");
+      setBuscado("");
       setPagina(1);
       setCajaVista(null);
       setDatos(nueva);
@@ -176,18 +181,6 @@ export function CajaFuertePage() {
   const desde = pag && pag.total > 0 ? (pag.pagina - 1) * pag.porPagina + 1 : 0;
   const hasta = pag ? Math.min(pag.total, pag.pagina * pag.porPagina) : 0;
   const irA = (p: number) => pag && setPagina(Math.min(pag.paginas, Math.max(1, p)));
-
-  // cada celda de saldo: resaltada si fue la moneda que se movió
-  const celdaSaldo = (m: MovimientoCajaFuerte, codigo: MonedaCajaFuerte, valor: string | null) => (
-    <td className={`cf-num ${m.codigo === codigo ? `cf-movida ${m.tipo === "INGRESO" ? "sube" : "baja"}` : ""}`}>
-      {valor === null ? <span className="cf-vacio">—</span> : dinero(valor, codigo)}
-      {m.codigo === codigo && (
-        <small>
-          {m.tipo === "INGRESO" ? "+" : "−"} {montoFijo(m.monto)}
-        </small>
-      )}
-    </td>
-  );
 
   return (
     <div className="cf-page">
@@ -293,13 +286,15 @@ export function CajaFuertePage() {
               </button>
             </div>
 
-            <span className="cf-etiqueta">Moneda</span>
-            <div className="cf-monedas" role="group" aria-label="Moneda">
-              {MONEDAS.map((m) => (
-                <button key={m.codigo} type="button" className={moneda === m.codigo ? "activo" : ""} onClick={() => setMoneda(m.codigo)} aria-pressed={moneda === m.codigo}>
-                  <b>{m.simbolo}</b> {m.corto}
-                </button>
-              ))}
+            <div className="cf-campo-moneda">
+              <span className="cf-etiqueta">Moneda</span>
+              <div className="cf-monedas" role="group" aria-label="Moneda">
+                {MONEDAS.map((m) => (
+                  <button key={m.codigo} type="button" className={moneda === m.codigo ? "activo" : ""} onClick={() => setMoneda(m.codigo)} aria-pressed={moneda === m.codigo}>
+                    <b>{m.simbolo}</b> {m.corto}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <label className="cf-monto">
@@ -362,6 +357,15 @@ export function CajaFuertePage() {
               )}
             </h2>
             <div className="cf-filtros">
+              <label className="lc-buscar cf-buscar">
+                <Search size={15} />
+                <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar cliente, referencia, descripción…" aria-label="Buscar movimientos" autoComplete="off" />
+                {buscar && (
+                  <button type="button" onClick={() => setBuscar("")} aria-label="Borrar búsqueda">
+                    ×
+                  </button>
+                )}
+              </label>
               <select
                 value={filtroMoneda}
                 onChange={(e) => {
@@ -392,57 +396,13 @@ export function CajaFuertePage() {
             </div>
           </div>
 
-          <div className={`cf-tabla-marco ${cargando ? "cargando" : ""}`}>
-            <table className="cf-tabla">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Referencia</th>
-                  <th className="cf-num">Saldo en dólares</th>
-                  <th className="cf-num">Saldo en pesos colombianos</th>
-                  <th className="cf-num">Saldo en euros</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(datos?.movimientos ?? []).map((m) => {
-                  const f = fechaHora(m.fecha);
-                  return (
-                    <tr key={m.id} className={m.id === recienCargado || llegados.has(m.id) ? "cf-nuevo" : ""}>
-                      <td className="cf-fecha">
-                        {f.dia}
-                        <small>{f.hora}</small>
-                      </td>
-                      <td className="cf-concepto">
-                        <span className={`cf-chip ${m.tipo === "INGRESO" ? "sube" : "baja"}`}>
-                          {m.tipo === "INGRESO" ? <ArrowDownToLine size={12} /> : <ArrowUpFromLine size={12} />}
-                          {m.tipo === "INGRESO" ? "Ingreso" : "Egreso"}
-                        </span>
-                        <span className="cf-concepto-texto">{m.concepto}</span>
-                        <small>{m.usuario}</small>
-                      </td>
-                      {celdaSaldo(m, "USD", m.saldoUsd)}
-                      {celdaSaldo(m, "COP", m.saldoCop)}
-                      {celdaSaldo(m, "EUR", m.saldoEur)}
-                    </tr>
-                  );
-                })}
-                {datos && datos.movimientos.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="cf-sin-datos">
-                      {filtroMoneda || filtroTipo ? "Ningún movimiento coincide con el filtro." : `Todavía no hay movimientos en ${datos.cajaMovimientos.nombre}.`}
-                    </td>
-                  </tr>
-                )}
-                {!datos && !error && (
-                  <tr>
-                    <td colSpan={5} className="cf-sin-datos">
-                      Cargando…
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <TablaLibroCaja
+            movimientos={datos?.movimientos ?? []}
+            buscar={buscado}
+            resaltados={new Set([...llegados, ...(recienCargado ? [recienCargado] : [])])}
+            cargando={cargando || (!datos && !error)}
+            vacio={buscado || filtroMoneda || filtroTipo ? "Ningún movimiento coincide con la búsqueda." : `Todavía no hay movimientos en ${datos?.cajaMovimientos.nombre ?? "esta caja"}.`}
+          />
 
           {pag && pag.total > 0 && (
             <nav className="cf-paginacion" aria-label="Paginación de movimientos">

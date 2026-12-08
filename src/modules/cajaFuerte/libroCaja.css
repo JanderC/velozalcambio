@@ -1,0 +1,69 @@
+/* Libro de caja: los movimientos como hoja de Excel (Caja Fuerte y taquillas). Filas rectas y compactas, con rejilla. */
+.lc-marco { overflow: auto; max-height: 70vh; border: 1px solid #d5dbe3; border-radius: 10px; background: #fff; transition: opacity 0.15s; }
+.lc-marco.cargando { opacity: 0.55; }
+.lc-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.84rem; font-variant-numeric: tabular-nums; color: #111827; }
+.lc-tabla th {
+  position: sticky; top: 0; z-index: 1;
+  padding: 8px 10px; background: #0f2f52; color: #fff;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; white-space: nowrap;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+.lc-tabla th:last-child { border-right: none; }
+.lc-tabla td {
+  height: 34px; padding: 0 10px; border-bottom: 1px solid #e6eaf0; border-right: 1px solid #eef1f5;
+  white-space: nowrap; vertical-align: middle;
+}
+.lc-tabla td:last-child { border-right: none; }
+.lc-tabla tbody tr:nth-child(even) td { background: #f8fafc; }
+.lc-tabla tbody tr:hover td { background: #fff8db; }
+.lc-tabla tbody tr.lc-nuevo td { background: #ecfdf3; }
+
+.lc-num { text-align: right !important; }
+.lc-centro { text-align: center !important; }
+.lc-col-fecha { color: #374151; }
+.lc-col-hora { color: #6b7280; }
+.lc-cliente { font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.lc-col-desc { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+.lc-gris { color: #c0c7d1; }
+.lc-ingreso { color: #15803d; font-weight: 700; }
+.lc-egreso { color: #b42318; font-weight: 700; }
+.lc-saldo { font-weight: 600; background-image: linear-gradient(90deg, rgba(15, 47, 82, 0.04), rgba(15, 47, 82, 0.04)); }
+.lc-operacion { color: #4b5563; font-size: 0.8rem; }
+.lc-usuario { color: #6b7280; font-size: 0.8rem; }
+.lc-tabla mark { background: #fde68a; color: inherit; border-radius: 2px; padding: 0 1px; }
+
+.lc-origen {
+  display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 4px;
+  font-size: 0.64rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 1px;
+  background: #eef1f5; color: #4b5563;
+}
+.lc-origen-cliente { background: #e0ecff; color: #1d4ed8; }
+.lc-origen-ventanilla { background: #fef3c7; color: #92400e; }
+.lc-origen-entre_cajas { background: #ede9fe; color: #6d28d9; }
+
+.lc-moneda { display: inline-block; min-width: 34px; margin-right: 4px; padding: 1px 5px; text-align: center; border-radius: 4px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.03em; }
+.lc-moneda-usd { background: #dcfce7; color: #166534; }
+.lc-moneda-cop { background: #fef9c3; color: #854d0e; }
+.lc-moneda-eur { background: #dbeafe; color: #1e40af; }
+
+.lc-vacio { height: auto !important; padding: 28px 10px !important; text-align: center; color: #6b7280; white-space: normal !important; }
+
+/* Barra de búsqueda y filtros sobre la tabla */
+.lc-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.lc-buscar { position: relative; flex: 1 1 260px; }
+.lc-buscar svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #6b7280; pointer-events: none; }
+.lc-buscar input { width: 100%; height: 36px; padding: 0 32px 0 34px; border: 1px solid #cfd6df; border-radius: 8px; font: inherit; font-size: 0.88rem; background: #fff; }
+.lc-buscar input:focus { outline: 2px solid #f4d751; outline-offset: 0; border-color: #0f2f52; }
+.lc-buscar button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: none; background: transparent; color: #6b7280; cursor: pointer; font-size: 1rem; line-height: 1; padding: 4px; }
+.lc-barra select { height: 36px; padding: 0 10px; border: 1px solid #cfd6df; border-radius: 8px; font: inherit; font-size: 0.85rem; background: #fff; }
+.lc-resumen { font-size: 0.8rem; color: #4b5563; }
+
+.lc-paginas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 0.82rem; color: #4b5563; }
+.lc-paginas div { display: flex; gap: 6px; }
+.lc-paginas button { height: 32px; padding: 0 12px; border: 1px solid #cfd6df; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+.lc-paginas button:disabled { opacity: 0.45; cursor: default; }
+
+@media (max-width: 640px) {
+  .lc-marco { max-height: none; }
+  .lc-tabla { font-size: 0.8rem; }
+}
