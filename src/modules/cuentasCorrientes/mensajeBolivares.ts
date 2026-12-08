@@ -135,3 +135,62 @@ export function mensajeUsdt(d: {
       : "Estado: Acreditado en cuenta spot. Por favor verifique su saldo y confírmenos recepción. ¡Gracias por operar con nosotros!",
   ].join("\n");
 }
+
+// Confirmaciones: el mensaje al cliente cuando la operación fue por Zelle.
+//   ¡Operación confirmada!
+//   Estimado(a) Angela Jaimes:
+//   Confirmación: d5nkp6uqm
+//   Fecha: 07/12/2026
+//   Destinatario: RAQUEL RUIZ VELAZCO (rvrv.2911@gmail.com)
+//   Monto enviado: $140.00
+//   Tasa: 3.900
+//   Recibe: $546.000
+//   Pago enviado por Zelle exitosamente. ¡Cualquier duda nos avisa!
+
+const SUFIJO_DIVISION_USD = / \(([\d.,]+) USD a ([\d.,]+)\)/i;
+
+/** Si el movimiento fue un Zelle: cuántos dólares y la tasa (dividida o no). null si no lo fue. */
+export function datosZelle(
+  m: Pick<FilaEstadoCuenta, "descripcion" | "cantidad_base" | "tasa" | "tasa_es_porcentaje" | "moneda_base_codigo" | "monto">,
+  monedaCuenta: string
+): { dolares: string; tasa: string | null; dividio: boolean } | null {
+  const descripcion = m.descripcion ?? "";
+  if (!/zelle/i.test(descripcion)) return null;
+  const div = SUFIJO_DIVISION_USD.exec(descripcion);
+  if (div) {
+    const dolares = leerNumero(div[1]!);
+    return dolares ? { dolares, tasa: leerNumero(div[2]!), dividio: true } : null;
+  }
+  // con cantidad y tasa (o comisión): lo enviado es la cantidad
+  if (m.cantidad_base && m.tasa && (!m.moneda_base_codigo || m.moneda_base_codigo === "USD"))
+    return { dolares: m.cantidad_base.replace(/^-/, ""), tasa: m.tasa, dividio: false };
+  // la cuenta misma es en dólares, sin tasa: lo enviado es el monto
+  if (monedaCuenta === "USD") return { dolares: m.monto.replace(/^-/, ""), tasa: null, dividio: false };
+  return null;
+}
+
+export function mensajeZelle(d: {
+  nombre: string;
+  enProceso: boolean;
+  confirmacion: string; // la referencia, sin "Ref:"
+  fecha: string;
+  destinatario: string | null;
+  dolares: string;
+  tasa: string | null; // ya escrita como se muestra
+  recibe: string | null; // ya con su símbolo; null si la cuenta es en dólares
+}) {
+  const fecha = new Date(d.fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", year: "numeric" });
+  // en dólares, como sale en Zelle: $1,400.00
+  const enviado = Number(d.dolares).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return [
+    d.enProceso ? "¡Operación en proceso de confirmación!" : "¡Operación confirmada!",
+    `Estimado(a) ${d.nombre}:`,
+    ...(d.confirmacion && d.confirmacion !== "—" ? [`Confirmación: ${d.confirmacion}`] : []),
+    `Fecha: ${fecha}`,
+    ...(d.destinatario?.trim() ? [`Destinatario: ${d.destinatario.trim()}`] : []),
+    `Monto enviado: $${enviado}`,
+    ...(d.tasa ? [`Tasa: ${d.tasa}`] : []),
+    ...(d.recibe ? [`Recibe: ${d.recibe}`] : []),
+    d.enProceso ? "Pago por Zelle en proceso de confirmación. En breves minutos le avisamos." : "Pago enviado por Zelle exitosamente. ¡Cualquier duda nos avisa!",
+  ].join("\n");
+}

@@ -61,7 +61,7 @@ import { Modal } from "../../components/common/Modal";
 import { CuentaDesconocidaModal, esCuentaVenezolana, type CuentasDelCapture } from "./CuentaDesconocidaModal";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
-import { datosBolivares, datosUsdt, mensajeBolivares, mensajeUsdt } from "./mensajeBolivares";
+import { datosBolivares, datosUsdt, datosZelle, mensajeBolivares, mensajeUsdt, mensajeZelle } from "./mensajeBolivares";
 import { dividirDecimales, factorDeComision, formatearMonto, leerNumero, multiplicarDecimales, pctDeComision, sumarDecimales } from "../../utils/montos";
 import { alAbrirWhatsApp, enlaceWhatsApp } from "../../utils/whatsapp";
 import { leerCapturas, unirImagenes } from "./comprobantesVarios";
@@ -712,6 +712,23 @@ export function HojaCuenta({
               ? `÷ ${formatearMonto(usdt.tasa)}`
               : tasaTexto(usdt.tasa, !!mov?.tasa_es_porcentaje, !!mov?.comision_descontada, !!mov?.comision_incluida),
           recibe: cuenta.moneda_codigo === "USDT" ? null : monto,
+        });
+      // operación por Zelle: su propio formato (confirmación, destinatario, dólares enviados y lo que recibe)
+      const zelle = datosZelle(base, cuenta.moneda_codigo);
+      if (zelle)
+        return mensajeZelle({
+          nombre: cuenta.tercero_nombre,
+          enProceso: a.sentido === "proceso",
+          confirmacion: lineaRef.replace(/^Ref:\s*/, ""),
+          fecha: mov?.fecha ?? new Date().toISOString(),
+          destinatario: mov?.cuenta_destino ?? null,
+          dolares: zelle.dolares,
+          tasa: !zelle.tasa
+            ? null
+            : zelle.dividio
+              ? `÷ ${formatearMonto(zelle.tasa)}`
+              : tasaTexto(zelle.tasa, !!mov?.tasa_es_porcentaje, !!mov?.comision_descontada, !!mov?.comision_incluida),
+          recibe: zelle.tasa || cuenta.moneda_codigo !== "USD" ? monto : null,
         });
       const datos = datosBolivares(base);
       if (datos)
