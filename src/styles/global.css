@@ -726,3 +726,7 @@ body {
   .app-header-wa-texto { display: none; }
   .app-header-user { gap: 8px; }
 }
+
+/* Aviso de versión nueva publicada (abajo, sobre todo) */
+.nueva-version { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 10000; display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; border-radius: 12px; background: #0f2f52; color: #fff; font-size: 0.9rem; box-shadow: 0 12px 30px rgba(11, 14, 19, 0.35); max-width: calc(100vw - 32px); }
+.nueva-version button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: none; border-radius: 9px; background: #f4d751; color: #0b0e13; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }

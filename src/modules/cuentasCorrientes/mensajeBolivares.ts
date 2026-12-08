@@ -223,7 +223,11 @@ export function datosPesos(
   }
   if (m.cantidad_base && m.tasa) {
     // la cantidad está en pesos si se eligió COP, o si es una comisión en una cuenta en pesos
-    const enPesos = m.moneda_base_codigo ? m.moneda_base_codigo === "COP" : m.tasa_es_porcentaje && monedaCuenta === "COP";
+    // ...o si llegó por un medio en pesos (Bancolombia, Nequi, Daviplata, consignación) sin elegir moneda
+    const medioEnPesos = /bancolombia|nequi|daviplata|consignaci|pesos/i.test(descripcion);
+    const enPesos = m.moneda_base_codigo
+      ? m.moneda_base_codigo === "COP"
+      : (m.tasa_es_porcentaje && monedaCuenta === "COP") || (medioEnPesos && monedaCuenta !== "COP");
     return enPesos ? { pesos: m.cantidad_base.replace(/^-/, ""), tasa: m.tasa, dividio: false, porcentaje: m.tasa_es_porcentaje } : null;
   }
   // cuenta en pesos sin tasa: lo recibido es el monto

@@ -1,3 +1,4 @@
+import { NuevaVersion } from "./components/common/NuevaVersion";
 import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { AppRoutes } from "./routes/AppRoutes";
@@ -8,6 +9,7 @@ export function App() {
     <BrowserRouter>
       <AuthProvider>
         <AppRoutes />
+        <NuevaVersion />
       </AuthProvider>
     </BrowserRouter>
   );
