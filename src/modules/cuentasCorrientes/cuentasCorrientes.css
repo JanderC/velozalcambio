@@ -873,3 +873,9 @@ label.cc-sin-comision:has(input:checked) { color: #9a3412; font-weight: 600; }
   .cc-linea-campos, .cc-linea-campos.con-tasa { grid-template-columns: 1fr 1fr; }
   .cc-linea-campos > input { grid-column: 1 / -1; order: 5; }
 }
+
+/* Atajos de moneda: eligen la moneda del movimiento y escriben la referencia */
+.cc-atajos-moneda { display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-atajos-moneda button { padding: 5px 12px; border: 1px solid #cfd6e0; border-radius: 999px; background: #fff; color: #374151; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.cc-atajos-moneda button:hover { border-color: #14406f; }
+.cc-atajos-moneda button.activo { border-color: #14406f; background: #14406f; color: #fff; }

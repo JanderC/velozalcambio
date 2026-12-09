@@ -153,6 +153,26 @@ function generarReferencia() {
   return `SR${hoy}${String(Math.floor(Math.random() * 10000)).padStart(4, "0")}`;
 }
 
+/** De qué moneda habla la referencia: "Venta de Bs" → VES, "Compra Zelle" → USD, "Abono Nequi" → COP. null si no dice. */
+function monedaDeReferencia(texto: string): string | null {
+  const t = texto.toLowerCase();
+  if (/usdt|binance|tether/.test(t)) return "USDT";
+  if (/bol[ií]var|\bbs\.?(\s|$)|\bves\b/.test(t)) return "VES";
+  if (/zelle|d[oó]lar|\busd\b|paypal/.test(t)) return "USD";
+  if (/euro|\beur\b/.test(t)) return "EUR";
+  if (/peso|\bcop\b|nequi|bancolombia|daviplata|consignaci/.test(t)) return "COP";
+  return null;
+}
+// Botones rápidos de "Moneda de este movimiento": eligen la moneda y escriben la referencia de una vez
+const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolean) => string; descripcion?: string }[] = [
+  { codigo: "VES", texto: "Bolívares", referencia: (v) => `${v ? "Venta" : "Compra"} de Bs` },
+  { codigo: "USD", texto: "Zelle", referencia: (v) => `${v ? "Venta" : "Compra"} Zelle`, descripcion: "Zelle" },
+  { codigo: "USDT", texto: "USDT", referencia: (v) => `${v ? "Venta" : "Compra"} de USDT` },
+  { codigo: "USD", texto: "Dólares", referencia: (v) => `${v ? "Venta" : "Compra"} de dólares` },
+  { codigo: "COP", texto: "Pesos", referencia: (v) => `${v ? "Venta" : "Compra"} de pesos` },
+];
+const NOMBRE_MONEDA: Record<string, string> = { VES: "bolívares", USD: "dólares", USDT: "USDT", EUR: "euros", COP: "pesos" };
+
 function fechaCorta(fecha: string) {
   return new Date(fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", year: "2-digit" });
 }
@@ -2283,6 +2303,13 @@ function FilaNueva({
   const monedaCaja = movimientoCaja ? monedas.find((m) => m.codigo === movimientoCaja.codigo) : undefined;
   const monedaEntrega = monedas.find((m) => m.codigo === (enConfirmaciones ? entregaEn : recibeEn));
   const monedaCantidad = monedas.find((m) => m.codigo === monedaMov);
+  // la referencia dice la moneda: "Venta de Bs" deja el movimiento en bolívares, "Zelle" en dólares… (se puede cambiar a mano)
+  useEffect(() => {
+    if (enConfirmaciones) return;
+    const codigo = monedaDeReferencia(referencia);
+    if (codigo && monedas.some((m) => m.codigo === codigo)) setMonedaMov(codigo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [referencia, monedas.length]);
   const simbolo = codigoMonto === "COP" ? "$" : "";
 
   // Confirmaciones, Compra: al pegar la captura, o al cambiar el medio o la moneda que quiere el cliente, la cuenta se pone
@@ -2333,6 +2360,22 @@ function FilaNueva({
             ? "Pago de factura: sin comisión."
             : "Retiro en pesos: se le quita la comisión."
           : null;
+
+  // un atajo: la moneda, la referencia (Venta/Compra según egreso o ingreso) y, si es un medio, la descripción
+  function usarAtajoMoneda(a: (typeof ATAJOS_MONEDA)[number]) {
+    setMonedaMov(a.codigo);
+    alCambiarReferencia(a.referencia(!resta));
+    // la descripción puesta por otro atajo (ej. "Zelle") se cambia; la escrita a mano se respeta
+    const puestaPorAtajo = ATAJOS_MONEDA.some((x) => x.descripcion && x.descripcion === persona.trim());
+    if (!persona.trim() || puestaPorAtajo) setPersona(a.descripcion ?? "");
+  }
+  // elegir la moneda en la lista: si la referencia está vacía (o es la de otra moneda), se escribe sola
+  function elegirMonedaMov(codigo: string) {
+    setMonedaMov(codigo);
+    const actual = monedaDeReferencia(referencia);
+    const atajo = ATAJOS_MONEDA.find((a) => a.codigo === codigo);
+    if (atajo && (!referencia.trim() || (actual && actual !== codigo))) alCambiarReferencia(atajo.referencia(!resta));
+  }
 
   function alCambiarReferencia(valor: string) {
     setReferencia(valor);
@@ -3020,7 +3063,8 @@ function FilaNueva({
     // el formulario vuelve a arrancar: eso no es elegir otra moneda
     parRegla.current = `${delMedio}|${entregaPorDefecto}`;
     const escritoMoneda = { monedaMov, recibeEn };
-    setMonedaMov(cuenta.moneda_codigo);
+    const monedaPropuesta = monedaDeReferencia(referenciaPuesta);
+    setMonedaMov(monedaPropuesta && monedas.some((m) => m.codigo === monedaPropuesta) ? monedaPropuesta : cuenta.moneda_codigo);
     setRecibeEn(cuenta.moneda_codigo);
     setPago(PAGO_POR_TAQUILLA);
     setSentidoCaja("auto");
@@ -3366,9 +3410,22 @@ function FilaNueva({
       )}
       {!enConfirmaciones && monedas.length > 0 && (
         <div className={`cc-moneda-mov ${movEnOtraMoneda || otraMoneda ? "otra" : ""}`}>
+          <div className="cc-atajos-moneda" role="group" aria-label="Atajos de moneda">
+            {ATAJOS_MONEDA.filter((a) => monedas.some((m) => m.codigo === a.codigo)).map((a) => (
+              <button
+                key={a.texto}
+                type="button"
+                className={monedaMov === a.codigo && monedaDeReferencia(referencia) === a.codigo && (a.descripcion ? /zelle/i.test(referencia) : !/zelle/i.test(referencia)) ? "activo" : ""}
+                onClick={() => usarAtajoMoneda(a)}
+                title={`Moneda ${a.codigo} y referencia "${a.referencia(!resta)}"`}
+              >
+                {a.texto}
+              </button>
+            ))}
+          </div>
           <label>
             Moneda de este movimiento
-            <select value={monedaMov} onChange={(e) => setMonedaMov(e.target.value)} aria-label="Moneda en la que llega este movimiento">
+            <select value={monedaMov} onChange={(e) => elegirMonedaMov(e.target.value)} aria-label="Moneda en la que llega este movimiento">
               {monedas.map((m) => (
                 <option key={m.id} value={m.codigo}>
                   {m.nombre} ({m.codigo})
@@ -3567,7 +3624,7 @@ function FilaNueva({
           </button>
         </div>
         <label className="cc-c-num">
-          {enCobro ? `Cantidad en ${codigoDivision}` : movEnOtraMoneda || convierte ? `Cantidad en ${monedaMov}` : "Cantidad"}
+          {enCobro ? `Cantidad en ${codigoDivision}` : movEnOtraMoneda || convierte ? `Cantidad en ${NOMBRE_MONEDA[monedaMov] ?? monedaMov}` : "Cantidad"}
           <input value={cantidad} onChange={(e) => setCantidad(e.target.value)} inputMode="decimal" placeholder="700.000" autoComplete="off" />
           <small>{nCantidad ? formatearMonto(sinSigno(nCantidad)) : " "}</small>
         </label>
