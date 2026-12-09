@@ -1835,7 +1835,8 @@ function FilaNueva({
     setTimeout(() => setAvisoTasa(null), 6000);
   };
   const [montoDirecto, setMontoDirecto] = useState("");
-  const [masOpciones, setMasOpciones] = useState(false);
+  // la casilla "También entra o sale de una caja o banco" se quitó del formulario
+  const masOpciones = false;
   const [cajas, setCajas] = useState<Caja[]>([]);
   const [cajaId, setCajaId] = useState<number | "">("");
   const [monedas, setMonedas] = useState<Moneda[]>([]);
@@ -2394,8 +2395,6 @@ function FilaNueva({
     setEsPorcentaje(false);
     setEnCobro(false);
     setTasa("");
-    // el abono es plata que entra: se marca la caja o banco donde entra (se puede desmarcar)
-    setMasOpciones(true);
     if (!/^\s*abono/i.test(referencia)) setReferencia("Abono");
     // la descripción que puso un atajo (ej. "Zelle") no es la del abono
     if (ATAJOS_MONEDA.some((x) => x.descripcion && x.descripcion === persona.trim())) setPersona("");
@@ -3555,7 +3554,7 @@ function FilaNueva({
           )}
           {modoAbono && convierte && (
             <p className="cc-moneda-mov-nota abono">
-              Abona en <b>{NOMBRE_MONEDA[monedaMov] ?? monedaMov}</b>: se pasa a <b>{codigoMonto}</b> (la moneda de la cuenta) {enCobro ? "dividiendo por" : "multiplicando por"} la tasa, y eso se le descuenta. A la caja entran los {monedaMov}.
+              Abona en <b>{NOMBRE_MONEDA[monedaMov] ?? monedaMov}</b>: se pasa a <b>{codigoMonto}</b> (la moneda de la cuenta) {enCobro ? "dividiendo por" : "multiplicando por"} la tasa, y eso se le descuenta.
               {nCantidad && nTasa && monto && (
                 <>
                   {" "}
@@ -3978,40 +3977,6 @@ function FilaNueva({
         </label>
       )}
       <div className="cc-nueva-pie">
-        {!cajaObligatoria && (
-          <label className="cc-check">
-            <input type="checkbox" checked={masOpciones} onChange={(e) => setMasOpciones(e.target.checked)} />
-            También entra o sale de una caja o banco
-          </label>
-        )}
-        {conCaja && (
-          <span className="cc-caja-mov">
-            <select value={cajaId} onChange={(e) => setCajaId(e.target.value ? Number(e.target.value) : "")} aria-label="Caja que alimenta">
-              <option value="">{cajaObligatoria ? "¿Qué caja alimenta?" : "Elegir caja o banco…"}</option>
-              {cajas.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
-            <span className="cc-c-signo cc-sentido-caja" role="group" aria-label="Entra o sale de la caja">
-              <button type="button" className={entraACaja ? "activo suma" : ""} onClick={() => setSentidoCaja("entra")} aria-pressed={entraACaja}>
-                Entra
-              </button>
-              <button type="button" className={!entraACaja ? "activo resta" : ""} onClick={() => setSentidoCaja("sale")} aria-pressed={!entraACaja}>
-                Sale
-              </button>
-            </span>
-            {movimientoCaja && (
-              <span className="cc-caja-mov-texto">
-                {entraACaja ? "Entran" : "Salen"}{" "}
-                <strong>
-                  {formatearMonto(movimientoCaja.cantidad)} {movimientoCaja.codigo}
-                </strong>
-              </span>
-            )}
-          </span>
-        )}
         {enviando && <span className="cc-guardando">Guardando…</span>}
         {enCobro && monto && nCantidad && nEscrita && (
           <span className="cc-explica-comision">
