@@ -1763,6 +1763,8 @@ function FilaNueva({
   // La confirmación de la transferencia es parte del movimiento: marcada entra confirmada; sin marcar, queda pendiente
   const [confirmada, setConfirmada] = useState(false);
   const [resta, setResta] = useState(false);
+  // Botón "Abono": Ingreso en la moneda de la cuenta, sin tasa (solo el monto y la descripción)
+  const [modoAbono, setModoAbono] = useState(false);
   const [cantidad, setCantidad] = useState("");
   // Cliente que se trabaja con comisión descontada: 1.000 - 4% = 960. El % de su primer movimiento ya viene puesto.
   // Confirmaciones: en vez de suma/abono se habla de "Compra" (le compramos al cliente lo que nos pasa: nos resta pesos o dólares
@@ -1808,6 +1810,8 @@ function FilaNueva({
   const codigoMonto = otraMoneda ? (enConfirmaciones ? entregaEn : recibeEn) : cuenta.moneda_codigo;
   // la cantidad viene en una moneda y el total queda en otra: 5.000 USDT × 3.190 = $15.950.000 COP
   const convierte = !enConfirmaciones && monedaMov !== codigoMonto;
+  // abono en la moneda de la cuenta: va directo, sin tasa. Si pagó en otra moneda, se convierte como siempre.
+  const abonoDirecto = modoAbono && !convierte;
   // ---------- La tasa del día (la que se publica): se propone; si se usa otra, se pregunta si se guarda ----------
   const tablero = useTablero();
   const { usuario: yo } = useAuth();
@@ -2104,13 +2108,13 @@ function FilaNueva({
   // (si lo que está puesto lo puso el tablero y cambia el medio o la moneda, se cambia por la que aplica ahora)
   const tasaDelTablero = useRef("");
   useEffect(() => {
-    if (!principal || principal.porDefecto || principal.porcentaje || esPorcentaje || enCobro || clienteConComision || tasaPuesta) return;
+    if (abonoDirecto || !principal || principal.porDefecto || principal.porcentaje || esPorcentaje || enCobro || clienteConComision || tasaPuesta) return;
     // (sin efectos dentro de setTasa: React puede llamar esa función dos veces y la segunda deshacía el cambio)
     if (tasa.trim() && tasa !== tasaDelTablero.current) return; // la escribieron a mano: se respeta
     tasaDelTablero.current = principal.valor;
     setTasa(principal.valor);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [principal?.clave, principal?.valor, esPorcentaje, enCobro, clienteConComision, tasaPuesta]);
+  }, [principal?.clave, principal?.valor, esPorcentaje, enCobro, clienteConComision, tasaPuesta, abonoDirecto]);
 
   // Al pasar a "Comisión %" se propone el último porcentaje usado (queda guardado en este equipo)
   function activarPorcentaje() {
@@ -2226,7 +2230,7 @@ function FilaNueva({
   const montoSiIncluida =
     comisionDescuenta && esPorcentaje && nCantidad && nEscrita && /[1-9]/.test(nEscrita) ? multiplicarDecimales(nCantidad.replace(/^-/, ""), factorDeComision(nEscrita, true), Number(cuenta.moneda_decimales ?? 0)) : null;
   const nDirecto = montoDirecto.trim() ? leerNumero(montoDirecto) : null;
-  const conTasa = tasa.trim() !== "" || exonerado;
+  const conTasa = !abonoDirecto && (tasa.trim() !== "" || exonerado);
   // ¿la tasa puesta es la del tablero? (se ve en morado: está vinculada al sistema)
   const tasaVinculada = exonerado ? null : coincideConTablero(tasa, sugerencias.filter((s) => s.porcentaje === esPorcentaje));
   // Ventas y abonos: se puede anotar quién hizo la transferencia; si entró por Zelle es obligatorio
@@ -2363,6 +2367,7 @@ function FilaNueva({
 
   // un atajo: la moneda, la referencia (Venta/Compra según egreso o ingreso) y, si es un medio, la descripción
   function usarAtajoMoneda(a: (typeof ATAJOS_MONEDA)[number]) {
+    salirDeAbono();
     setMonedaMov(a.codigo);
     alCambiarReferencia(a.referencia(!resta));
     // la descripción puesta por otro atajo (ej. "Zelle") se cambia; la escrita a mano se respeta
@@ -2374,11 +2379,43 @@ function FilaNueva({
     setMonedaMov(codigo);
     const actual = monedaDeReferencia(referencia);
     const atajo = ATAJOS_MONEDA.find((a) => a.codigo === codigo);
-    if (atajo && (!referencia.trim() || (actual && actual !== codigo))) alCambiarReferencia(atajo.referencia(!resta));
+    if (atajo && !modoAbono && (!referencia.trim() || (actual && actual !== codigo))) alCambiarReferencia(atajo.referencia(!resta));
+  }
+  // "Abono": pasa a Ingreso, en la moneda de la cuenta y sin tasa; queda el monto del abono y su descripción
+  function usarAbono() {
+    if (modoAbono) return salirDeAbono(true);
+    setModoAbono(true);
+    setResta(true);
+    setMonedaMov(cuenta.moneda_codigo);
+    setRecibeEn(cuenta.moneda_codigo);
+    setEsPorcentaje(false);
+    setEnCobro(false);
+    setTasa("");
+    // el abono es plata que entra: se marca la caja o banco donde entra (se puede desmarcar)
+    setMasOpciones(true);
+    if (!/^\s*abono/i.test(referencia)) setReferencia("Abono");
+    // la descripción que puso un atajo (ej. "Zelle") no es la del abono
+    if (ATAJOS_MONEDA.some((x) => x.descripcion && x.descripcion === persona.trim())) setPersona("");
+    // lo que ya estaba escrito en la cantidad pasa a ser el monto del abono
+    if (!montoDirecto.trim() && cantidad.trim()) {
+      setMontoDirecto(cantidad);
+      setCantidad("");
+    }
+  }
+  function salirDeAbono(limpiarReferencia = false) {
+    if (!modoAbono) return;
+    setModoAbono(false);
+    // la referencia que puso el botón ("Abono") no sirve para un egreso
+    if (limpiarReferencia && referencia.trim().toLowerCase() === "abono") setReferencia("");
+    setEsPorcentaje(clienteConComision);
+    setTasa(clienteConComision ? pctCuenta : tasaPuesta);
   }
 
   function alCambiarReferencia(valor: string) {
     setReferencia(valor);
+    // escribir otra operación (no "Abono…") saca del abono; mientras se borra o se escribe "Ab…" se queda
+    const t = valor.trim().toLowerCase();
+    if (modoAbono && t && !t.startsWith("abono") && !"abono".startsWith(t)) salirDeAbono();
     // "Abono ..." resta, igual que en el Excel donde va en negativo
     if (restaSegunReferencia(valor)) setResta(true);
     else if (enConfirmaciones && /^\s*compra/i.test(valor)) setResta(false);
@@ -3055,7 +3092,7 @@ function FilaNueva({
     setCapturasDudosas(0);
     setAvisoLectura(null);
     setBancoCapture(null);
-    const escrito = { referencia, persona, mtcn, confirmada, cuentaDestino, cantidad, tasa, montoDirecto, resta, esPorcentaje, enCobro, entregaEn, esFactura };
+    const escrito = { referencia, persona, mtcn, confirmada, cuentaDestino, cantidad, tasa, montoDirecto, resta, esPorcentaje, enCobro, entregaEn, esFactura, modoAbono };
     setEnCobro(iniciaEnCobro);
     setEntregaEn(entregaPorDefecto);
     setEsFactura(false);
@@ -3110,6 +3147,15 @@ function FilaNueva({
     setMontoDirecto("");
     setResta(restaSegunReferencia(referenciaPuesta));
     setEsPorcentaje(clienteConComision);
+    // después de un abono el formulario sigue en abono: para cargar varios seguidos
+    if (modoAbono) {
+      setReferencia("Abono");
+      setResta(true);
+      setTasa("");
+      setEsPorcentaje(false);
+      setEnCobro(false);
+      setMonedaMov(cuenta.moneda_codigo);
+    }
     if (window.matchMedia("(max-width: 860px)").matches) setAbierta(false);
     else refInput.current?.focus();
     const signo = resta ? "-" : "";
@@ -3295,6 +3341,7 @@ function FilaNueva({
         setEnCobro(escrito.enCobro);
         setEntregaEn(escrito.entregaEn);
         setEsFactura(escrito.esFactura);
+        setModoAbono(escrito.modoAbono);
         parRegla.current = `${delMedio}|${escrito.entregaEn}`;
         setMonedaMov(escritoMoneda.monedaMov);
         setRecibeEn(escritoMoneda.recibeEn);
@@ -3343,7 +3390,7 @@ function FilaNueva({
     )}
     <form className={`cc-nueva ${abierta ? "abierta" : ""}`} onSubmit={guardar}>
       <div className="cc-nueva-titulo">
-        Nuevo movimiento
+        {modoAbono ? "Nuevo abono" : "Nuevo movimiento"}
         <label className={`cc-leer-comprobante ${leyendo ? "leyendo" : ""}`}>
           <Camera size={15} /> {leyendo ? "Leyendo la imagen…" : "Cargar o pegar comprobante"}
           <input
@@ -3411,11 +3458,20 @@ function FilaNueva({
       {!enConfirmaciones && monedas.length > 0 && (
         <div className={`cc-moneda-mov ${movEnOtraMoneda || otraMoneda ? "otra" : ""}`}>
           <div className="cc-atajos-moneda" role="group" aria-label="Atajos de moneda">
+            <button
+              type="button"
+              className={`abono ${modoAbono ? "activo" : ""}`}
+              onClick={usarAbono}
+              aria-pressed={modoAbono}
+              title={`Ingreso en ${cuenta.moneda_codigo} (la moneda de la cuenta), sin tasa: el monto del abono y su descripción`}
+            >
+              Abono
+            </button>
             {ATAJOS_MONEDA.filter((a) => monedas.some((m) => m.codigo === a.codigo)).map((a) => (
               <button
                 key={a.texto}
                 type="button"
-                className={monedaMov === a.codigo && monedaDeReferencia(referencia) === a.codigo && (a.descripcion ? /zelle/i.test(referencia) : !/zelle/i.test(referencia)) ? "activo" : ""}
+                className={!modoAbono && monedaMov === a.codigo && monedaDeReferencia(referencia) === a.codigo && (a.descripcion ? /zelle/i.test(referencia) : !/zelle/i.test(referencia)) ? "activo" : ""}
                 onClick={() => usarAtajoMoneda(a)}
                 title={`Moneda ${a.codigo} y referencia "${a.referencia(!resta)}"`}
               >
@@ -3434,17 +3490,25 @@ function FilaNueva({
               ))}
             </select>
           </label>
-          <label>
-            Moneda a recibir
-            <select value={recibeEn} onChange={(e) => setRecibeEn(e.target.value)} aria-label="Moneda en la que queda el total para el cliente">
-              {monedas.map((m) => (
-                <option key={m.id} value={m.codigo}>
-                  {m.nombre} ({m.codigo})
-                  {m.codigo === cuenta.moneda_codigo ? " · la de la cuenta" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          {/* el abono queda siempre en la moneda de la cuenta */}
+          {!modoAbono && (
+            <label>
+              Moneda a recibir
+              <select value={recibeEn} onChange={(e) => setRecibeEn(e.target.value)} aria-label="Moneda en la que queda el total para el cliente">
+                {monedas.map((m) => (
+                  <option key={m.id} value={m.codigo}>
+                    {m.nombre} ({m.codigo})
+                    {m.codigo === cuenta.moneda_codigo ? " · la de la cuenta" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {abonoDirecto && (
+            <p className="cc-moneda-mov-nota abono">
+              Abono en <b>{codigoMonto}</b>, la moneda de la cuenta: va directo, sin tasa, y se resta de lo que debe. Si pagó en otra moneda, elegila arriba y se convierte.
+            </p>
+          )}
           {(convierte || otraMoneda) && (
             <p className="cc-moneda-mov-nota">
               {convierte ? (
@@ -3549,7 +3613,7 @@ function FilaNueva({
           Pago de factura (sin comisión)
         </label>
       )}
-      <div className="cc-nueva-campos">
+      <div className={`cc-nueva-campos ${abonoDirecto ? "abono" : ""}`}>
         <label className="cc-c-fecha">
           Fecha
           <input type="date" value={fecha} max={hoyBogota()} onChange={(e) => setFecha(e.target.value)} />
@@ -3573,12 +3637,18 @@ function FilaNueva({
         </label>
         {pidePersona && (
           <label className="cc-c-persona">
-            {enConfirmaciones ? "Referencia de la transferencia y quién envió (si se deja vacía, se genera una)" : `Descripción${personaObligatoria ? " (quién envió)" : ""}`}
+            {enConfirmaciones
+              ? "Referencia de la transferencia y quién envió (si se deja vacía, se genera una)"
+              : modoAbono
+                ? "Descripción del abono"
+                : `Descripción${personaObligatoria ? " (quién envió)" : ""}`}
             <input
               value={persona}
               onChange={(e) => setPersona(e.target.value)}
               list={enConfirmaciones ? undefined : "cc-descripciones"}
-              placeholder={enConfirmaciones ? "Número de referencia, y el nombre de quien envió" : "Bancolombia, Zelle, nombre de quien envió…"}
+              placeholder={
+                enConfirmaciones ? "Número de referencia, y el nombre de quien envió" : modoAbono ? "Efectivo, Nequi, Bancolombia, quién pagó…" : "Bancolombia, Zelle, nombre de quien envió…"
+              }
               autoComplete="off"
             />
             {!enConfirmaciones && (
@@ -3607,7 +3677,10 @@ function FilaNueva({
           <button
             type="button"
             className={!resta ? "activo suma" : ""}
-            onClick={() => setResta(false)}
+            onClick={() => {
+              setResta(false);
+              salirDeAbono(true);
+            }}
             aria-pressed={!resta}
             title={enConfirmaciones ? "Le compramos al cliente: nos resta pesos o dólares" : "Egreso: le dimos o vendimos al cliente, suma a lo que debe"}
           >
@@ -3623,6 +3696,9 @@ function FilaNueva({
             {enConfirmaciones ? "Venta" : "Ingreso"}
           </button>
         </div>
+        {/* abono en la moneda de la cuenta: sin cantidad ni tasa, solo el monto */}
+        {!abonoDirecto && (
+        <>
         <label className="cc-c-num">
           {enCobro ? `Cantidad en ${codigoDivision}` : movEnOtraMoneda || convierte ? `Cantidad en ${NOMBRE_MONEDA[monedaMov] ?? monedaMov}` : "Cantidad"}
           <input value={cantidad} onChange={(e) => setCantidad(e.target.value)} inputMode="decimal" placeholder="700.000" autoComplete="off" />
@@ -3683,12 +3759,20 @@ function FilaNueva({
         <span className="cc-operador" aria-hidden="true">
           =
         </span>
+        </>
+        )}
         <label className="cc-c-num monto">
-          Monto
+          {abonoDirecto ? `Monto del abono (${codigoMonto})` : "Monto"}
           {conTasa ? (
             <output className={`cc-resultado ${resta ? "cc-neg" : ""}`}>{monto ? `${resta ? "- " : ""}${simbolo}${formatearMonto(monto)}${otraMoneda ? ` ${codigoMonto}` : ""}` : "—"}</output>
           ) : (
-            <input value={montoDirecto} onChange={(e) => setMontoDirecto(e.target.value)} inputMode="decimal" placeholder="sin tasa: monto directo" autoComplete="off" />
+            <input
+              value={montoDirecto}
+              onChange={(e) => setMontoDirecto(e.target.value)}
+              inputMode="decimal"
+              placeholder={abonoDirecto ? "700.000" : "sin tasa: monto directo"}
+              autoComplete="off"
+            />
           )}
           <small>{!conTasa && nDirecto ? `${resta ? "- " : ""}${simbolo}${formatearMonto(sinSigno(nDirecto))}` : " "}</small>
         </label>

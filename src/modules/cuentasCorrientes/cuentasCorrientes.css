@@ -879,3 +879,15 @@ label.cc-sin-comision:has(input:checked) { color: #9a3412; font-weight: 600; }
 .cc-atajos-moneda button { padding: 5px 12px; border: 1px solid #cfd6e0; border-radius: 999px; background: #fff; color: #374151; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
 .cc-atajos-moneda button:hover { border-color: #14406f; }
 .cc-atajos-moneda button.activo { border-color: #14406f; background: #14406f; color: #fff; }
+
+/* Botón "Abono": Ingreso en la moneda de la cuenta, sin tasa */
+.cc-atajos-moneda button.abono { border-color: #1a7f37; color: #1a7f37; }
+.cc-atajos-moneda button.abono:hover { border-color: #1a7f37; background: #eaf7ef; }
+.cc-atajos-moneda button.abono.activo { background: #1a7f37; color: #fff; }
+.cc-moneda-mov-nota.abono { border-color: #b7e0c4; background: #f0faf3; }
+/* en una fila: descripción, monto y Agregar */
+.cc-nueva-campos.abono .cc-c-persona { grid-column: 1 / 5; grid-row: 2; }
+.cc-nueva-campos.abono .cc-c-num.monto { grid-column: 5 / 7; grid-row: 2; }
+@media (max-width: 860px) {
+  .cc-nueva-campos.abono .cc-c-persona, .cc-nueva-campos.abono .cc-c-num.monto { grid-column: 1 / -1; grid-row: auto; }
+}
