@@ -891,3 +891,10 @@ label.cc-sin-comision:has(input:checked) { color: #9a3412; font-weight: 600; }
 @media (max-width: 860px) {
   .cc-nueva-campos.abono .cc-c-persona, .cc-nueva-campos.abono .cc-c-num.monto { grid-column: 1 / -1; grid-row: auto; }
 }
+/* Abono: en qué moneda abonó (si no es la de la cuenta, se convierte) */
+.cc-abono-en { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cc-abono-en > span { font-size: 0.84rem; font-weight: 600; color: #374151; margin-right: 2px; }
+.cc-abono-en button { padding: 5px 12px; border: 1px solid #b7e0c4; border-radius: 999px; background: #fff; color: #1a7f37; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.cc-abono-en button:hover { background: #eaf7ef; }
+.cc-abono-en button.activo { background: #1a7f37; border-color: #1a7f37; color: #fff; }
+.cc-abono-cuenta { display: inline-block; margin-top: 4px; color: #1a7f37 !important; font-variant-numeric: tabular-nums; }

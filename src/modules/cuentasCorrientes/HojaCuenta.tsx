@@ -172,6 +172,8 @@ const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolea
   { codigo: "COP", texto: "Pesos", referencia: (v) => `${v ? "Venta" : "Compra"} de pesos` },
 ];
 const NOMBRE_MONEDA: Record<string, string> = { VES: "bolívares", USD: "dólares", USDT: "USDT", EUR: "euros", COP: "pesos" };
+// la referencia que pone el botón Abono: "Abono" o "Abono en dólares" (se cambia sola al elegir otra moneda)
+const REFERENCIA_ABONO = /^abono( en [a-záéíóú]+)?$/i;
 
 function fechaCorta(fecha: string) {
   return new Date(fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", year: "2-digit" });
@@ -2277,7 +2279,8 @@ function FilaNueva({
   const referenciaFinal = (referencia.trim() || (enConfirmaciones ? operacionPorDefecto : "")) + (faltaReferencia && !pidePersona ? ` ${refAuto}` : "");
   const sinSigno = (v: string) => v.replace(/^-/, "");
   // Se escribió una tasa distinta a la que venía puesta
-  const tasaModificada = !esPorcentaje && !enCobro && !!nEscrita && /[1-9]/.test(nEscrita) && nEscrita !== (recientes.tasaHabitual ?? "");
+  // (la tasa de un abono en otra moneda es de ese día: no cambia la tasa de la cuenta)
+  const tasaModificada = !modoAbono && !esPorcentaje && !enCobro && !!nEscrita && /[1-9]/.test(nEscrita) && nEscrita !== (recientes.tasaHabitual ?? "");
 
   // MONTO: cantidad x tasa, o el monto escrito a mano si no hay tasa (ej. "Abono efectivo")
   let monto: string | null = null;
@@ -2402,11 +2405,35 @@ function FilaNueva({
       setCantidad("");
     }
   }
+  // "Abonó en": abona 500 dólares a una cuenta en pesos (× tasa) o pesos a una cuenta en dólares (÷ tasa):
+  // se convierte a la moneda de la cuenta y eso se le descuenta; a la caja entra lo que trajo (los 500 USD)
+  function abonarEn(codigo: string) {
+    const deLaCuenta = codigo === cuenta.moneda_codigo;
+    setMonedaMov(codigo);
+    setRecibeEn(cuenta.moneda_codigo);
+    setEnCobro(false);
+    setTasa("");
+    if (!referencia.trim() || REFERENCIA_ABONO.test(referencia.trim())) setReferencia(deLaCuenta ? "Abono" : `Abono en ${NOMBRE_MONEDA[codigo] ?? codigo}`);
+    // lo que ya se escribió pasa a la casilla que toca: monto directo (moneda de la cuenta) o cantidad (otra moneda)
+    if (deLaCuenta && !montoDirecto.trim() && cantidad.trim()) {
+      setMontoDirecto(cantidad);
+      setCantidad("");
+    } else if (!deLaCuenta && !cantidad.trim() && montoDirecto.trim()) {
+      setCantidad(montoDirecto);
+      setMontoDirecto("");
+    }
+  }
+  // abono en otra moneda: viene puesta la tasa del día de esa moneda (se puede cambiar); dividir la pone activarCobro
+  useEffect(() => {
+    if (!modoAbono || !convierte || enCobro || tasa.trim()) return;
+    if (principal && !principal.porDefecto && !principal.porcentaje) setTasa(principal.valor);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modoAbono, convierte, enCobro, monedaMov, principal?.valor]);
   function salirDeAbono(limpiarReferencia = false) {
     if (!modoAbono) return;
     setModoAbono(false);
-    // la referencia que puso el botón ("Abono") no sirve para un egreso
-    if (limpiarReferencia && referencia.trim().toLowerCase() === "abono") setReferencia("");
+    // la referencia que puso el botón ("Abono", "Abono en dólares") no sirve para un egreso
+    if (limpiarReferencia && REFERENCIA_ABONO.test(referencia.trim())) setReferencia("");
     setEsPorcentaje(clienteConComision);
     setTasa(clienteConComision ? pctCuenta : tasaPuesta);
   }
@@ -3479,17 +3506,34 @@ function FilaNueva({
               </button>
             ))}
           </div>
-          <label>
-            Moneda de este movimiento
-            <select value={monedaMov} onChange={(e) => elegirMonedaMov(e.target.value)} aria-label="Moneda en la que llega este movimiento">
-              {monedas.map((m) => (
-                <option key={m.id} value={m.codigo}>
-                  {m.nombre} ({m.codigo})
-                  {m.codigo === cuenta.moneda_codigo ? " · la de la cuenta" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          {modoAbono ? (
+            <div className="cc-abono-en" role="group" aria-label="Moneda en que abonó">
+              <span>Abonó en</span>
+              {[...monedas]
+                .sort((a, b) => Number(b.codigo === cuenta.moneda_codigo) - Number(a.codigo === cuenta.moneda_codigo))
+                .map((m) => {
+                  const nombre = NOMBRE_MONEDA[m.codigo] ?? m.codigo;
+                  return (
+                    <button key={m.id} type="button" className={monedaMov === m.codigo ? "activo" : ""} aria-pressed={monedaMov === m.codigo} onClick={() => abonarEn(m.codigo)}>
+                      {nombre.charAt(0).toUpperCase() + nombre.slice(1)}
+                      {m.codigo === cuenta.moneda_codigo ? " · la de la cuenta" : ""}
+                    </button>
+                  );
+                })}
+            </div>
+          ) : (
+            <label>
+              Moneda de este movimiento
+              <select value={monedaMov} onChange={(e) => elegirMonedaMov(e.target.value)} aria-label="Moneda en la que llega este movimiento">
+                {monedas.map((m) => (
+                  <option key={m.id} value={m.codigo}>
+                    {m.nombre} ({m.codigo})
+                    {m.codigo === cuenta.moneda_codigo ? " · la de la cuenta" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {/* el abono queda siempre en la moneda de la cuenta */}
           {!modoAbono && (
             <label>
@@ -3506,10 +3550,23 @@ function FilaNueva({
           )}
           {abonoDirecto && (
             <p className="cc-moneda-mov-nota abono">
-              Abono en <b>{codigoMonto}</b>, la moneda de la cuenta: va directo, sin tasa, y se resta de lo que debe. Si pagó en otra moneda, elegila arriba y se convierte.
+              Abono en <b>{codigoMonto}</b>, la moneda de la cuenta: va directo, sin tasa, y se resta de lo que debe. Si abonó en otra moneda, elegila en <i>Abonó en</i> y se convierte.
             </p>
           )}
-          {(convierte || otraMoneda) && (
+          {modoAbono && convierte && (
+            <p className="cc-moneda-mov-nota abono">
+              Abona en <b>{NOMBRE_MONEDA[monedaMov] ?? monedaMov}</b>: se pasa a <b>{codigoMonto}</b> (la moneda de la cuenta) {enCobro ? "dividiendo por" : "multiplicando por"} la tasa, y eso se le descuenta. A la caja entran los {monedaMov}.
+              {nCantidad && nTasa && monto && (
+                <>
+                  {" "}
+                  <b className="cc-abono-cuenta">
+                    {formatearMonto(sinSigno(nCantidad))} {monedaMov} {enCobro ? "÷" : "×"} {formatearMonto(nTasa)} = {formatearMonto(monto)} {codigoMonto}
+                  </b>
+                </>
+              )}
+            </p>
+          )}
+          {!modoAbono && (convierte || otraMoneda) && (
             <p className="cc-moneda-mov-nota">
               {convierte ? (
                 <>
@@ -3762,7 +3819,7 @@ function FilaNueva({
         </>
         )}
         <label className="cc-c-num monto">
-          {abonoDirecto ? `Monto del abono (${codigoMonto})` : "Monto"}
+          {abonoDirecto ? `Monto del abono (${codigoMonto})` : modoAbono ? `Se abona en ${codigoMonto}` : "Monto"}
           {conTasa ? (
             <output className={`cc-resultado ${resta ? "cc-neg" : ""}`}>{monto ? `${resta ? "- " : ""}${simbolo}${formatearMonto(monto)}${otraMoneda ? ` ${codigoMonto}` : ""}` : "—"}</output>
           ) : (
