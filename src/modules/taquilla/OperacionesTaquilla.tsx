@@ -7,6 +7,7 @@ import {
   anularOperacionTaquilla,
   confirmarOperacionTaquilla,
   crearOperacionTaquilla,
+  getTaquilla,
   getUrlComprobanteOperacion,
   subirComprobanteOperacion,
   textoMedio,
@@ -222,6 +223,9 @@ export function OperacionesTaquilla({ taquilla, onCambio }: { taquilla: Taquilla
     if (!resultado || !/[1-9]/.test(resultado)) return setError("El resultado da cero: revisá el monto y la tasa o la comisión.");
     if (!porBanco && !cajaPuede) return setError(`La caja solo tiene pesos, dólares y euros: no puede moverse en ${nombreDe(monedaCaja).toLowerCase()}. Elegí Bancolombia u otros métodos, o cambiá las monedas.`);
     setOcupado("nueva");
+    // lo que ya estaba: si la conexión falla, se busca si el nuevo quedó igual
+    const antes = new Set(taquilla.operaciones.map((o) => o.id));
+    const descripcionEnviada = descripcion.trim();
     try {
       const creada = await crearOperacionTaquilla({
           tipo,
@@ -261,7 +265,36 @@ export function OperacionesTaquilla({ taquilla, onCambio }: { taquilla: Taquilla
       setLadoElegido(null);
       setVerMovimientos(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "No se pudo registrar.");
+      if (err instanceof ApiError) {
+        setError(err.message);
+        return;
+      }
+      // Sin respuesta (conexión lenta o cortada): el servidor pudo haberlo guardado igual. Antes de decir que no,
+      // se mira la lista: si está, quedó; así nadie lo vuelve a registrar.
+      try {
+        const ahora = await getTaquilla();
+        const quedo = ahora.operaciones.find(
+          (o) => !antes.has(o.id) && o.tipo === tipo && (o.descripcion ?? "") === descripcionEnviada && o.estado !== "ANULADA" && Number(o.cantidad) === Number(nMonto)
+        );
+        onCambio(ahora);
+        if (quedo) {
+          setVerMovimientos(true);
+          setMonto("");
+          setValor("");
+          setDescripcion("");
+          setCliente("");
+          setTelefono("");
+          setCedula("");
+          setConfirmada(false);
+          setLadoElegido(null);
+          setImagenAdjunta(null);
+          setError("✓ Sí quedó registrado (la conexión tardó en responder). Está en la lista de abajo: no lo registres otra vez.");
+        } else {
+          setError("La conexión falló y no aparece en la lista: no quedó. Podés registrarlo de nuevo.");
+        }
+      } catch {
+        setError("Se cortó la conexión y no se sabe si quedó. Revisá la lista de movimientos (recargá la página) ANTES de registrarlo otra vez.");
+      }
     } finally {
       setOcupado(null);
     }

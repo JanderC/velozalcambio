@@ -1,5 +1,5 @@
 import type { LibroDeCaja } from "./cajaFuerte.api";
-import { api } from "./client";
+import { api, ApiError } from "./client";
 
 export type CodigoTaquilla = "COP" | "USD" | "EUR";
 // Solo el efectivo mueve la caja: por Bancolombia o por otros métodos queda registrado y contado, sin tocarla
@@ -230,9 +230,23 @@ export interface NuevaOperacionTaquilla {
   confirmada?: boolean;
 }
 
-export function crearOperacionTaquilla(datos: NuevaOperacionTaquilla) {
-  // operacionId: la que se acaba de crear, para guardarle la imagen del comprobante
-  return api.post<Taquilla & { operacionId: number }>(`${base}/operaciones`, datos);
+/**
+ * operacionId: la que se acaba de crear, para guardarle la imagen del comprobante.
+ * Si el servidor avisa que ya hay uno igual de hace unos minutos, no se guarda hasta que la persona escriba OTRO:
+ * casi siempre es el mismo, registrado otra vez porque la pantalla no recibió la respuesta.
+ */
+export async function crearOperacionTaquilla(datos: NuevaOperacionTaquilla) {
+  const url = `${base}/operaciones`;
+  try {
+    return await api.post<Taquilla & { operacionId: number }>(url, datos);
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.codigo !== "POSIBLE_DOBLE") throw e;
+    const respuesta = window.prompt(
+      `⚠️ ${e.message}\n\nSi es el mismo, NO lo registres otra vez (cancelá).\n\nSi de verdad es OTRO movimiento distinto, escribí OTRO y aceptá:`
+    );
+    if (!/^OTR[OA]$/.test((respuesta ?? "").trim().toUpperCase())) throw new ApiError(409, `No se registró: ${e.message}`, [], "DOBLE_CANCELADO");
+    return api.post<Taquilla & { operacionId: number }>(url, { ...datos, confirmarDoble: true });
+  }
 }
 
 export function confirmarOperacionTaquilla(id: number) {
