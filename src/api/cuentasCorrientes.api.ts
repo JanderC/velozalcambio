@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, ApiError } from "./client";
 
 export interface Canal {
   id: number;
@@ -413,10 +413,39 @@ interface RegistrarMovimientoInput {
   // Confirmaciones armadas con varias transferencias
   transferencias?: { referencia?: string; remitente?: string; cantidad: string; formula: "TASA" | "DIVIDIR" | "COMISION" | "DIRECTO"; valor?: string; resultado: string }[];
   totalEnviado?: string; // lo que suman las transferencias, antes de la comisión o la tasa
+  // las fotos del comprobante: se manda su huella, así la misma foto no entra en dos confirmaciones
+  imagenes?: Blob[];
 }
 
-export function registrarMovimientoCC(data: RegistrarMovimientoInput) {
-  return api.post<{ movimiento: { id: number }; saldoNuevo: string; transferencias?: { id: number; orden: number }[] }>("/cuentas-corrientes/movimientos", data);
+/** SHA-256 de una imagen, en hex: la misma foto da siempre la misma huella. */
+async function huellaDe(imagen: Blob): Promise<string | null> {
+  try {
+    const h = await crypto.subtle.digest("SHA-256", await imagen.arrayBuffer());
+    return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
+}
+
+type Registrado = { movimiento: { id: number }; saldoNuevo: string; transferencias?: { id: number; orden: number }[] };
+
+/**
+ * Registra el movimiento. Si el servidor avisa que parece una confirmación repetida (mismo cliente, medio y monto en
+ * el día), no se guarda hasta que la persona escriba OTRA: casi siempre es la misma cargada dos veces.
+ */
+export async function registrarMovimientoCC({ imagenes, ...data }: RegistrarMovimientoInput): Promise<Registrado> {
+  const huellas = imagenes?.length ? [...new Set((await Promise.all(imagenes.map(huellaDe))).filter((h): h is string => !!h))] : [];
+  const cuerpo = { ...data, ...(huellas.length ? { huellasComprobante: huellas } : {}) };
+  try {
+    return await api.post<Registrado>("/cuentas-corrientes/movimientos", cuerpo);
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.codigo !== "POSIBLE_DOBLE") throw e;
+    const respuesta = window.prompt(
+      `⚠️ ${e.message}\n\nRevisá el comprobante: si es la misma transferencia, NO la guardes (cancelá).\n\nSi de verdad es OTRA transferencia distinta, escribí OTRA y aceptá:`
+    );
+    if ((respuesta ?? "").trim().toUpperCase() !== "OTRA") throw new ApiError(409, `No se guardó: ${e.message}`, [], "DOBLE_CANCELADO");
+    return api.post<Registrado>("/cuentas-corrientes/movimientos", { ...cuerpo, confirmarDoble: true });
+  }
 }
 
 /** Corregir un movimiento mal cargado (solo administradores). Lo que no se manda queda como está; null lo vacía. */

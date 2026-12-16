@@ -8,10 +8,13 @@ export interface DetalleError {
 export class ApiError extends Error {
   status: number;
   detalles: DetalleError[];
-  constructor(status: number, message: string, detalles: DetalleError[] = []) {
+  // qué pasó, para que la pantalla actúe (ej. POSIBLE_DOBLE: preguntar si es otra transferencia)
+  codigo?: string;
+  constructor(status: number, message: string, detalles: DetalleError[] = [], codigo?: string) {
     super(message);
     this.status = status;
     this.detalles = detalles;
+    this.codigo = codigo;
   }
 }
 
@@ -46,14 +49,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     let message = `Error ${response.status}`;
     let detalles: DetalleError[] = [];
+    let codigo: string | undefined;
     try {
       const body = await response.json();
       if (body?.error) message = body.error;
+      if (typeof body?.codigo === "string") codigo = body.codigo;
       detalles = leerDetalles(body);
     } catch {
       // el body no era JSON -- se deja el mensaje genérico
     }
-    throw new ApiError(response.status, message, detalles);
+    throw new ApiError(response.status, message, detalles, codigo);
   }
 
   if (response.status === 204) return undefined as T;

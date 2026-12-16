@@ -2773,6 +2773,7 @@ function FilaNueva({
         ...formulaMov,
         totalEnviado: r.totalEnviado,
         cuentaDestino: cuentaDestino.trim() || undefined,
+        imagenes: transferencias.flatMap((t) => (t.captura ? [t.captura] : [])),
         pagoAparte: !!pagarCon || !!pagarParte,
         ...(llevaConfirmacion
           ? { estadoConfirmacion: confirmada ? ("CONFIRMADA" as const) : ("EN_PROCESO" as const) }
@@ -2914,6 +2915,8 @@ function FilaNueva({
                 { cantidadBase: `${signo}${c.cantidad!}`, tasa: factorDeComision(c.tasa, !!c.incluida), tasaEsPorcentaje: true, comisionDescontada: true, comisionIncluida: !!c.incluida }
               : { monto: `${signo}${c.total!}` }),
           cuentaDestino: cuentaDestino.trim() || undefined,
+          // la misma foto va en todas las partes: su huella, solo con la primera
+          ...(i === 0 ? { imagenes: imagenesAdjuntas } : {}),
           pagoAparte: !!pagoDe(i),
           ...(llevaConfirmacion
             ? { estadoConfirmacion: confirmada ? ("CONFIRMADA" as const) : ("EN_PROCESO" as const) }
@@ -3232,6 +3235,8 @@ function FilaNueva({
     else refInput.current?.focus();
     const signo = resta ? "-" : "";
     const datos = {
+      // la huella de cada foto: la misma foto no entra en dos confirmaciones
+      imagenes: adjuntas,
       cuentaId: cuenta.id,
       terceroId: cuenta.tercero_id,
       canalId: cuenta.canal_id,
