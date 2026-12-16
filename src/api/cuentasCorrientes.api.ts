@@ -525,3 +525,59 @@ export function leerTextoEnServidor(imagen: File) {
   formData.append("imagen", imagen);
   return api.postForm<{ texto: string }>("/cuentas-corrientes/leer-texto", formData);
 }
+
+// ---------- Historial del módulo (Confirmaciones): fila por fila lo del día, de todos los clientes ----------
+export type EstadoHistorial = "EN_PROCESO" | "POR_PAGAR" | "PAGADA" | "ANULADA" | "OK";
+export interface FilaHistorial {
+  id: number;
+  fecha: string;
+  descripcion: string;
+  tipo: "CARGO" | "ABONO";
+  monto: string;
+  cantidad_base: string | null;
+  tasa: string | null;
+  tasa_es_porcentaje: boolean;
+  estado: EstadoHistorial;
+  pagado_medio: string | null;
+  cuenta_destino: string | null;
+  cuenta_id: number;
+  cliente: string;
+  telefono: string | null;
+  moneda: string;
+  moneda_base: string | null;
+  medio: string | null;
+  usuario: string | null;
+  doble_monto: boolean;
+  doble_ref: boolean;
+}
+export interface HistorialModulo {
+  filas: FilaHistorial[];
+  totales: { moneda: string; entra: string | null; sale: string | null }[];
+  medios: string[];
+  usuarios: { id: number; nombre: string }[];
+  dobles: number;
+  paginacion: { pagina: number; porPagina: number; total: number; paginas: number };
+}
+export interface FiltrosHistorialModulo {
+  modulo?: "CAJA" | "CORRIENTE" | "POR_COBRAR" | "POR_PAGAR";
+  desde: string;
+  hasta: string;
+  buscar?: string;
+  medio?: string;
+  estado?: EstadoHistorial | "";
+  usuarioId?: number | "";
+  soloDobles?: boolean;
+  pagina?: number;
+  porPagina?: number;
+}
+export function getHistorialModulo(f: FiltrosHistorialModulo) {
+  const p = new URLSearchParams({ modulo: f.modulo ?? "CAJA", desde: f.desde, hasta: f.hasta });
+  if (f.buscar?.trim()) p.set("buscar", f.buscar.trim());
+  if (f.medio) p.set("medio", f.medio);
+  if (f.estado) p.set("estado", f.estado);
+  if (f.usuarioId) p.set("usuarioId", String(f.usuarioId));
+  if (f.soloDobles) p.set("soloDobles", "true");
+  if (f.pagina) p.set("pagina", String(f.pagina));
+  if (f.porPagina) p.set("porPagina", String(f.porPagina));
+  return api.get<HistorialModulo>(`/cuentas-corrientes/historial?${p}`);
+}

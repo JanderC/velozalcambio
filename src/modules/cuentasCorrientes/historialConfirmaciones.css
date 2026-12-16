@@ -1,0 +1,47 @@
+/* Historial de confirmaciones: modal que cubre casi toda la pantalla, con la tabla tipo Excel de Caja Fuerte */
+.hc-fondo { position: fixed; inset: 0; z-index: 70; background: rgba(15, 23, 42, 0.55); display: flex; }
+.hc-caja { position: relative; margin: 14px; flex: 1; min-width: 0; display: flex; flex-direction: column; background: #fff; border-radius: 14px; padding: 16px 18px 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+.hc-encabezado { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.hc-encabezado h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; color: #0f2f52; }
+.hc-cerrar { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: none; border-radius: 50%; background: #eef0f4; color: #374151; cursor: pointer; }
+.hc-cerrar:hover { background: #e2e6ec; }
+
+.hc-filtros { margin-bottom: 8px; }
+.hc-fecha { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: #4b5563; }
+.hc-fecha input { height: 36px; padding: 0 8px; border: 1px solid #cfd6df; border-radius: 8px; font: inherit; font-size: 0.85rem; }
+.hc-dobles { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid #f1b4ad; border-radius: 8px; background: #fff; color: #b42318; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.hc-dobles:hover { background: #fef3f2; }
+.hc-dobles.activo { background: #b42318; border-color: #b42318; color: #fff; }
+
+.hc-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-bottom: 10px; font-size: 0.82rem; color: #4b5563; }
+.hc-resumen b { color: #111827; font-variant-numeric: tabular-nums; }
+.hc-aviso-dobles { color: #b42318; font-weight: 600; }
+.hc-error { margin: 0 0 8px; color: #b42318; font-size: 0.85rem; }
+
+/* la tabla ocupa todo el alto que queda */
+.hc-marco { flex: 1; min-height: 0; max-height: none; }
+.hc-cliente { border: none; background: none; padding: 0; font: inherit; font-weight: 600; color: #0f2f52; cursor: pointer; text-align: left; }
+.hc-cliente:hover { text-decoration: underline; }
+.lc-tabla tbody tr.hc-doble td { background: #fef3f2; }
+.lc-tabla tbody tr.hc-doble td:first-child { box-shadow: inset 4px 0 0 #d92d20; }
+.lc-tabla tbody tr.hc-anulada td { color: #9ca3af; text-decoration: line-through; }
+.lc-tabla tbody tr.hc-anulada td .hc-estado { text-decoration: none; }
+.hc-marca-doble { margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: #d92d20; color: #fff; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.03em; vertical-align: 1px; cursor: help; }
+
+.hc-estado { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: #eef1f5; color: #4b5563; }
+.hc-estado-en_proceso { background: #fef3c7; color: #92400e; }
+.hc-estado-por_pagar { background: #e0ecff; color: #1d4ed8; }
+.hc-estado-pagada { background: #dcfce7; color: #166534; }
+.hc-estado-anulada { background: #f3f4f6; color: #6b7280; }
+
+.hc-paginas { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 10px; font-size: 0.85rem; color: #4b5563; }
+.hc-paginas button { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border: 1px solid #cfd6df; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+.hc-paginas button:disabled { opacity: 0.45; cursor: default; }
+
+/* botón Historial arriba en Confirmaciones */
+.cc-historial-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border: 1px solid #0f2f52; border-radius: 8px; background: #fff; color: #0f2f52; font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+.cc-historial-btn:hover { background: #eaf1f8; }
+
+@media (max-width: 860px) {
+  .hc-caja { margin: 0; border-radius: 0; padding: 12px 10px 10px; }
+}

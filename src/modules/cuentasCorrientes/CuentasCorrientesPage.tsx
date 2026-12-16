@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { Plus, Search } from "lucide-react";
+import { History, Plus, Search } from "lucide-react";
+import { HistorialConfirmaciones } from "./HistorialConfirmaciones";
 import { Header } from "../../components/common/Header";
 import { MiDiaHoy } from "../rendimiento/MiDiaHoy";
 import { useAuth } from "../../auth/useAuth";
@@ -82,6 +83,7 @@ export function CuentasCorrientesPage({ modo = "corrientes" }: { modo?: "corrien
   const [cuentas, setCuentas] = useState<CuentaCorrienteResumen[]>([]);
   // ?cuenta=: se entra directo a esa cuenta (desde Capital de giros)
   const [parametros] = useSearchParams();
+  const [viendoHistorial, setViendoHistorial] = useState(false);
   const [seleccionadaId, setSeleccionadaId] = useState<number | null>(() => Number(parametros.get("cuenta")) || null);
   // el movimiento encontrado con el buscador: la hoja abre ese día y lo resalta
   // recién creado desde Confirmaciones para cargarle varias transferencias o un pago repartido
@@ -249,6 +251,15 @@ export function CuentasCorrientesPage({ modo = "corrientes" }: { modo?: "corrien
   return (
     <div className="cc-page">
       <Header />
+      {viendoHistorial && (
+        <HistorialConfirmaciones
+          onCerrar={() => setViendoHistorial(false)}
+          onAbrirCuenta={(id) => {
+            setViendoHistorial(false);
+            setSeleccionadaId(id);
+          }}
+        />
+      )}
       {/* lo que lleva hoy: las confirmaciones que registró */}
       {enConfirmaciones && <MiDiaHoy tipo="confirmaciones" />}
       {enConfirmaciones && (
@@ -289,6 +300,11 @@ export function CuentasCorrientesPage({ modo = "corrientes" }: { modo?: "corrien
         </div>
         <div className="cc-header-acciones">
           {modo === "corrientes" && usuario?.rol === "ADMIN" && <ImportarSaldosForm onImportado={cargar} />}
+          {enConfirmaciones && (
+            <button className="cc-historial-btn" onClick={() => setViendoHistorial(true)} title="Todas las confirmaciones del día, fila por fila">
+              <History size={16} /> Historial
+            </button>
+          )}
           {/* En Confirmaciones no hay botón: el cliente se crea debajo de la búsqueda */}
           {puedeCrear && modo !== "cajas" && (
             <button className="cc-nueva-cuenta" onClick={() => setCreando(true)}>
