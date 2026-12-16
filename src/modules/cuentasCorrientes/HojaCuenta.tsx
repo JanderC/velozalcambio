@@ -72,6 +72,7 @@ import { LINEAS_WA, whatsappApi, type ConexionWa, type LineaWa } from "../../api
 import { abrirChatEnBurbuja } from "../../components/whatsapp/BurbujaWhatsapp";
 import { EnviarReportePorVinculado } from "../../components/whatsapp/EnviarReportePorVinculado";
 import { CobroModal } from "./CobroModal";
+import { imagenesDelArrastre, puedeSerImagen } from "./soltarImagen";
 
 // lo ya escrito en cada módulo (referencias y descripciones): se pide una vez y se comparte entre las hojas
 const textosDelModulo = new Map<string, { referencias: string[]; descripciones: string[] }>();
@@ -2476,6 +2477,51 @@ function FilaNueva({
     document.addEventListener("paste", alPegar);
     return () => document.removeEventListener("paste", alPegar);
   }, []);
+  // Arrastrar una imagen (de WhatsApp en pantalla dividida, del escritorio…) a cualquier parte de la pantalla
+  const [arrastrando, setArrastrando] = useState(false);
+  useEffect(() => {
+    let profundidad = 0; // dragenter/dragleave saltan en cada elemento hijo
+    const alEntrar = (e: DragEvent) => {
+      if (!puedeSerImagen(e.dataTransfer)) return;
+      profundidad++;
+      setArrastrando(true);
+    };
+    const alSalir = () => {
+      profundidad = Math.max(0, profundidad - 1);
+      if (!profundidad) setArrastrando(false);
+    };
+    const alPasar = (e: DragEvent) => {
+      if (!puedeSerImagen(e.dataTransfer)) return;
+      e.preventDefault(); // sin esto el navegador abre el enlace o la imagen en vez de dejarla soltar
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    };
+    const alSoltar = (e: DragEvent) => {
+      profundidad = 0;
+      setArrastrando(false);
+      const dt = e.dataTransfer;
+      if (!puedeSerImagen(dt)) return;
+      // un texto soltado dentro de una casilla se deja normal
+      const destino = e.target as HTMLElement | null;
+      const soloTexto = dt && ![...dt.types].includes("Files") && !dt.getData("text/html") && destino?.closest("input, textarea");
+      if (soloTexto) return;
+      e.preventDefault();
+      setAbierta(true);
+      void imagenesDelArrastre(dt!).then(({ imagenes, aviso }) => {
+        if (imagenes.length) pegarImagen.current(imagenes);
+        else if (aviso) setAvisoLectura(aviso);
+      });
+    };
+    document.addEventListener("dragenter", alEntrar);
+    document.addEventListener("dragleave", alSalir);
+    document.addEventListener("dragover", alPasar);
+    document.addEventListener("drop", alSoltar);
+    return () => {
+      document.removeEventListener("dragenter", alEntrar);
+      document.removeEventListener("dragleave", alSalir);
+      document.removeEventListener("dragover", alPasar);
+      document.removeEventListener("drop", alSoltar);
+    };
+  }, []);
 
   // Lo que llegó: la moneda del medio (USD por Zelle, USDT, bolívares…); si el medio no la define, la de la cuenta
   const codigoLlega = delMedio ?? cuenta.moneda_codigo;
@@ -3413,6 +3459,12 @@ function FilaNueva({
           </div>
         </div>
       </Modal>
+    )}
+    {arrastrando && !varias && (
+      <div className="cc-soltar-aqui" aria-hidden="true">
+        <Camera size={28} />
+        Soltá la imagen del comprobante
+      </div>
     )}
     <form className={`cc-nueva ${abierta ? "abierta" : ""}`} onSubmit={guardar}>
       <div className="cc-nueva-titulo">
