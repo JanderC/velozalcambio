@@ -1,0 +1,14 @@
+Extensión: arrastrar imágenes de WhatsApp Web al sistema Veloz al Cambio
+
+Sin esto, al arrastrar una foto desde WhatsApp Web llega un enlace "blob:" que el sistema no puede abrir.
+Con esto, llega la imagen y el sistema la lee como si se hubiera pegado con Ctrl+V.
+
+Instalar (una vez por computador, en Edge o Chrome):
+1. Descomprimir la carpeta en un lugar fijo (por ejemplo C:\extension-whatsapp). No borrarla después.
+2. Edge: abrir edge://extensions  ·  Chrome: abrir chrome://extensions
+3. Activar "Modo de desarrollador" (Edge: abajo a la izquierda · Chrome: arriba a la derecha).
+4. "Cargar desempaquetada" y elegir la carpeta.
+5. Recargar WhatsApp Web (F5).
+
+Usar: pasar el mouse sobre la foto en WhatsApp Web y arrastrarla a la hoja del cliente en el sistema.
+Solo funciona con WhatsApp Web en el navegador, no con la app de WhatsApp de Windows.

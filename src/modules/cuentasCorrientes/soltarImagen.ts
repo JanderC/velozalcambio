@@ -4,7 +4,8 @@
 // pueden (son blob: de la pestaña de WhatsApp o archivos cifrados .enc), y ahí se explica cómo pasarla.
 
 export const AVISO_ENLACE_WHATSAPP =
-  "Desde WhatsApp llega solo un enlace, no la imagen. Hacé clic derecho en la imagen → Copiar imagen (o abrila y Ctrl+C) y acá Ctrl+V.";
+  "Desde WhatsApp Web llega solo un enlace, no la imagen. Hacé clic derecho en la imagen → Copiar imagen y acá Ctrl+V. " +
+  `Para poder arrastrarla, instalá la extensión del sistema (una vez por computador): ${typeof location !== "undefined" ? location.origin : ""}/extension-whatsapp.zip`;
 
 /** ¿Lo que se está arrastrando puede ser una imagen? (para mostrar la zona de soltar y evitar que el navegador abra el enlace) */
 export function puedeSerImagen(dt: DataTransfer | null): boolean {

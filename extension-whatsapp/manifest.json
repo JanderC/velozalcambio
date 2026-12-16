@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Veloz al Cambio · Arrastrar imágenes de WhatsApp",
+  "version": "1.0.0",
+  "description": "Al arrastrar una imagen de WhatsApp Web al sistema, manda la imagen y no el enlace blob:.",
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["arrastrar.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}
