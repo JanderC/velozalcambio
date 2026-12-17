@@ -41,6 +41,10 @@ export interface SolicitudTaquilla {
   // EN_PROCESO: Western todavía no la confirmó y no se puede pagar
   estado_confirmacion: "EN_PROCESO" | "CONFIRMADA" | null;
   tiene_comprobante: boolean;
+  // quién la confirmó, cuándo y en qué taquilla (sin taquilla: se confirmó en Confirmaciones)
+  confirmado_en?: string | null;
+  confirmado_por_nombre?: string | null;
+  confirmado_caja_nombre?: string | null;
   pagado_en: string | null;
   pagado_medio: MedioTaquilla | null; // por Bancolombia o por otros métodos no descuenta de la caja
   pagado_caja_id: number | null; // la taquilla que la pagó
@@ -120,6 +124,8 @@ export interface Taquilla {
   ultimoCierre: CierreTaquilla | null;
   pendientes: SolicitudTaquilla[];
   pagadasHoy: SolicitudTaquilla[];
+  // las transferencias confirmadas hoy, en cualquier taquilla (para "Confirmar pagos")
+  confirmadasHoy?: SolicitudTaquilla[];
 }
 
 export type MontosPorMoneda = Partial<Record<CodigoTaquilla, string>>;

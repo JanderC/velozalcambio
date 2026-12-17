@@ -1749,7 +1749,7 @@ function FilaNueva({
   referencias,
   medios = [],
   onElegirMedio,
-  onGuardado,
+  onGuardado: alGuardar,
   onOtraCuenta,
   abrirCon = null,
   capturas = null,
@@ -1923,9 +1923,17 @@ function FilaNueva({
   };
   // hay algo que perder: montos, nombres, fotos (la referencia sola no: a veces viene puesta)
   const borradorConDatos =
-    !!(cantidad.trim() || montoDirecto.trim() || persona.trim() || mtcn.trim() || cuentaDestino.trim() || imagenesAdjuntas.length || valorVarias.trim() || metaVarias.trim()) ||
+    !!(cantidad.trim() || montoDirecto.trim() || persona.trim() || mtcn.trim() || cuentaDestino.trim() || imagenesAdjuntas.length) ||
     (varias && transferencias.some((t) => t.cantidad.trim() || t.referencia.trim() || t.remitente.trim() || t.captura)) ||
     (repartido && partes.some((p) => p.cantidad.trim()));
+  // Registrado: el borrador se borra YA (no espera al guardado de abajo) y por unos segundos no se vuelve a escribir,
+  // mientras el formulario se limpia; si no, al recargar salía "Se recuperó…" con lo que ya estaba registrado.
+  const registradoEn = useRef(0);
+  const onGuardado: typeof alGuardar = (abono) => {
+    registradoEn.current = Date.now();
+    void borrarBorrador(claveBorrador);
+    alGuardar(abono);
+  };
   // hasta leer lo guardado no se escribe nada (si no, el formulario vacío lo borraría antes de recuperarlo)
   const [borradorLeido, setBorradorLeido] = useState(false);
   useEffect(() => {
@@ -1954,7 +1962,7 @@ function FilaNueva({
   }, [claveBorrador]);
   useEffect(() => {
     if (!borradorLeido) return;
-    const reloj = setTimeout(() => void (borradorConDatos ? guardarBorrador(claveBorrador, borrador) : borrarBorrador(claveBorrador)), 400);
+    const reloj = setTimeout(() => void (borradorConDatos && Date.now() - registradoEn.current > 3000 ? guardarBorrador(claveBorrador, borrador) : borrarBorrador(claveBorrador)), 400);
     return () => clearTimeout(reloj);
     // (el borrador se arma de nuevo en cada render: se guarda cuando cambia alguno de sus datos)
     // eslint-disable-next-line react-hooks/exhaustive-deps

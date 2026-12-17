@@ -66,13 +66,24 @@ export function traeImagen(datos: DataTransfer | null) {
 }
 
 let audio: AudioContext | null = null;
-// Cuando entran muchos mensajes juntos (al reconectar una línea llegan cientos de golpe) suena UNA vez, no uno por
-// mensaje: entre un aviso y otro pasan al menos estos segundos. Vale para la burbuja y el panel de chats a la vez.
+// Cuando entran muchos mensajes juntos (al reconectar una línea llegan cientos de golpe) NO suena uno por mensaje:
+//  - como mucho un aviso cada 5 segundos;
+//  - si en 5 segundos entran 6 o más, es una avalancha: se calla hasta que pasen 30 segundos sin avalancha.
+// Vale para la burbuja y el panel de chats a la vez.
 const ESPERA_ENTRE_AVISOS_MS = 5000;
+const VENTANA_AVALANCHA_MS = 5000;
+const AVALANCHA = 6;
+const CALMA_MS = 30_000;
 let ultimoAviso = 0;
+let llegadas: number[] = [];
+let calladoHasta = 0;
 /** Dos tonos cortos (sin archivo de audio). El navegador lo permite después de una interacción. */
 export function sonarAviso() {
   const ahoraMs = Date.now();
+  llegadas = llegadas.filter((t) => ahoraMs - t < VENTANA_AVALANCHA_MS);
+  llegadas.push(ahoraMs);
+  if (llegadas.length >= AVALANCHA) calladoHasta = ahoraMs + CALMA_MS; // sigue la avalancha: se alarga el silencio
+  if (ahoraMs < calladoHasta) return;
   if (ahoraMs - ultimoAviso < ESPERA_ENTRE_AVISOS_MS) return;
   ultimoAviso = ahoraMs;
   try {

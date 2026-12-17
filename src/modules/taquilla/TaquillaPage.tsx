@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, HandCoins, History, Image as IconoImagen, Landmark, Lock, LockOpen, Search, Wallet } from "lucide-react";
+import { CheckCircle2, HandCoins, History, Image as IconoImagen, Landmark, Lock, LockOpen, Search, ShieldCheck, Wallet } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Header } from "../../components/common/Header";
 import { MiDiaHoy } from "../rendimiento/MiDiaHoy";
@@ -30,6 +30,7 @@ import { formatearMonto, leerNumero, pctDeComision, sumarDecimales } from "../..
 import "../cuentasCorrientes/cuentasCorrientes.css";
 import { OperacionesTaquilla } from "./OperacionesTaquilla";
 import { HistorialTaquilla } from "./HistorialTaquilla";
+import { ConfirmarPagosModal, textoConfirmada } from "./ConfirmarPagosModal";
 import { AvisoClienteModal } from "../../components/whatsapp/AvisoClienteModal";
 import { mensajeParaCliente, montoParaMensaje } from "./mensajeCliente";
 import { QuienRetiraModal } from "./QuienRetiraModal";
@@ -73,6 +74,8 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   const [detalle, setDetalle] = useState<SolicitudTaquilla | null>(null);
   // los cierres anteriores y todo lo que hizo esta taquilla
   const [verHistorial, setVerHistorial] = useState(false);
+  // las transferencias por confirmar (Western, Zelle…), juntas en una ventana para confirmarlas
+  const [verConfirmar, setVerConfirmar] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
@@ -101,6 +104,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   const pendientes = useMemo(() => (taquilla?.pendientes ?? []).filter(coincide), [taquilla, coincide]);
   const pagadas = useMemo(() => (taquilla?.pagadasHoy ?? []).filter(coincide), [taquilla, coincide]);
   const abierta = taquilla?.sesion.abierta ?? false;
+  const porConfirmarTotal = (taquilla?.pendientes ?? []).filter(porConfirmar).length;
 
   // Protección entre taquillas: al buscar una referencia se mira también si ya se pagó, acá o en la otra taquilla
   const [yaPagadas, setYaPagadas] = useState<SolicitudTaquilla[]>([]);
@@ -160,20 +164,25 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
     }
   }
 
+  // El mensaje para el cliente cuando su transferencia queda confirmada (ya puede venir a retirar)
+  function avisarConfirmada(s: SolicitudTaquilla) {
+    setAviso({
+      titulo: "Transacción confirmada",
+      resumen: `La transferencia de ${s.cliente_nombre} por ${dinero(s.monto, s.moneda_codigo)} quedó confirmada.`,
+      nombre: s.cliente_nombre,
+      telefono: s.cliente_telefono,
+      moneda: s.moneda_codigo,
+      mensaje: mensajeParaCliente({ nombre: s.cliente_nombre, que: "lista", detalle: [`Monto a recibir: ${montoParaMensaje(s.monto, s.moneda_codigo)}`], referencia: referenciaDe(s), recibe: { nombre: s.cliente_nombre, cedula: s.cliente_cedula, telefono: s.cliente_telefono } }),
+    });
+  }
+
   // Western o Zelle ya verificó: se confirma acá mismo y queda lista para pagarse
   async function confirmar(s: SolicitudTaquilla) {
     if (!window.confirm(`¿Confirmar la transferencia de ${s.cliente_nombre} por ${dinero(s.monto, s.moneda_codigo)}? Queda lista para pagarse.`)) return;
     setPagando(s.id);
     try {
       await confirmarSolicitudTaquilla(s.id);
-      setAviso({
-        titulo: "Transacción confirmada",
-        resumen: `La transferencia de ${s.cliente_nombre} por ${dinero(s.monto, s.moneda_codigo)} quedó confirmada.`,
-        nombre: s.cliente_nombre,
-        telefono: s.cliente_telefono,
-        moneda: s.moneda_codigo,
-        mensaje: mensajeParaCliente({ nombre: s.cliente_nombre, que: "lista", detalle: [`Monto a recibir: ${montoParaMensaje(s.monto, s.moneda_codigo)}`], referencia: referenciaDe(s), recibe: { nombre: s.cliente_nombre, cedula: s.cliente_cedula, telefono: s.cliente_telefono } }),
-      });
+      avisarConfirmada(s);
       const nueva = await getTaquilla();
       setTaquilla(nueva);
       // el detalle abierto se actualiza: ahora muestra Se pagó
@@ -290,6 +299,11 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
                 <span>
                   Ref: <b>{referenciaDe(s) || "—"}</b> · {fechaHora(s.fecha)}
                 </span>
+                {s.confirmado_en && !porConfirmar(s) && (
+                  <span className="tq-sello-confirmado">
+                    <ShieldCheck size={13} /> {textoConfirmada(s)}
+                  </span>
+                )}
               </div>
               <div className="tq-solicitud-monto">
                 <span>{Number(s.pagado_parcial ?? 0) > 0 ? "Retira en efectivo" : "Recibe"}</span>
@@ -390,6 +404,16 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
           {taquilla && abierta && (
             <button className="cc-btn-secundario tq-caja-accion" onClick={() => (setAvisoDeuda(null), setVerDeudas(true))} title="Un cliente vino a pagar lo que debe o se le prestó: queda en su cuenta por cobrar">
               <HandCoins size={14} /> Deudas y préstamos
+            </button>
+          )}
+          {taquilla && (
+            <button
+              className={`cc-btn-secundario tq-caja-accion tq-btn-confirmar-pagos ${porConfirmarTotal ? "con-pendientes" : ""}`}
+              onClick={() => setVerConfirmar(true)}
+              title="Las transferencias por confirmar (Western, Zelle…) con su comprobante: confirmar una o varias de una vez"
+            >
+              <ShieldCheck size={14} /> Confirmar pagos
+              {porConfirmarTotal > 0 && <span className="tq-contador">{porConfirmarTotal}</span>}
             </button>
           )}
           {taquilla && (
@@ -501,6 +525,14 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
       {/* Sin buscar, las solicitudes van abajo de todo */}
       {!buscando && listas}
 
+      {verConfirmar && taquilla && (
+        <ConfirmarPagosModal
+          taquilla={taquilla}
+          onCambio={setTaquilla}
+          onAvisar={(s) => (setVerConfirmar(false), avisarConfirmada(s))}
+          onCerrar={() => setVerConfirmar(false)}
+        />
+      )}
       {verHistorial && <HistorialTaquilla nombre={taquilla?.caja.nombre ?? `Taquilla ${numero}`} onCerrar={() => setVerHistorial(false)} />}
       {detalle && <DetalleSolicitud solicitud={detalle} accion={detalle.pagado_en ? null : botonPagar(detalle)} onCerrar={() => setDetalle(null)} />}
 
