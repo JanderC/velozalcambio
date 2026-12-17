@@ -66,8 +66,15 @@ export function traeImagen(datos: DataTransfer | null) {
 }
 
 let audio: AudioContext | null = null;
+// Cuando entran muchos mensajes juntos (al reconectar una línea llegan cientos de golpe) suena UNA vez, no uno por
+// mensaje: entre un aviso y otro pasan al menos estos segundos. Vale para la burbuja y el panel de chats a la vez.
+const ESPERA_ENTRE_AVISOS_MS = 5000;
+let ultimoAviso = 0;
 /** Dos tonos cortos (sin archivo de audio). El navegador lo permite después de una interacción. */
 export function sonarAviso() {
+  const ahoraMs = Date.now();
+  if (ahoraMs - ultimoAviso < ESPERA_ENTRE_AVISOS_MS) return;
+  ultimoAviso = ahoraMs;
   try {
     audio ??= new AudioContext();
     const ahora = audio.currentTime;

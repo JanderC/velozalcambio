@@ -64,6 +64,7 @@ import { useAuth } from "../../auth/useAuth";
 import { datosBolivares, datosPesos, datosUsdt, datosZelle, mensajeBolivares, mensajePesos, mensajeUsdt, mensajeZelle } from "./mensajeBolivares";
 import { dividirDecimales, factorDeComision, formatearMonto, leerNumero, multiplicarDecimales, pctDeComision, sumarDecimales } from "../../utils/montos";
 import { alAbrirWhatsApp, enlaceWhatsApp } from "../../utils/whatsapp";
+import { borrarBorrador, guardarBorrador, leerBorrador } from "../../utils/borradores";
 import { leerCapturas, unirImagenes } from "./comprobantesVarios";
 import { reconocerBancoEmpresa, type BancoReconocido } from "../../api/cuentasCorrientes.api";
 import { motivoDeLectura, motivosDeMonto, VerificarMontosModal, type MontoAVerificar, type Verificacion } from "./verificarMontos";
@@ -1731,6 +1732,16 @@ export function HojaCuenta({
 const NO_SE_REGISTRO = "No se registró: es la misma operación.";
 type MovimientoIgual = { id: number; descripcion: string | null; fecha: string; cantidad_base: string | null; monto: string; anulado?: boolean; reverso_de_id?: number | null };
 
+// Lo que se guarda del formulario mientras no se registra (ver "Borrador" en FilaNueva)
+type BorradorFila = {
+  fecha: string; referencia: string; persona: string; cuentaDestino: string; mtcn: string; confirmada: boolean; resta: boolean;
+  modoAbono: boolean; cantidad: string; tasa: string; esPorcentaje: boolean; enCobro: boolean; entregaEn: string; monedaMov: string;
+  recibeEn: string; montoDirecto: string; cajaId: number | ""; sentidoCaja: "auto" | "entra" | "sale"; comisionIncluida: boolean;
+  sinComision: boolean; esFactura: boolean; imagenesAdjuntas: File[]; repartido: boolean; varias: boolean; transferencias: Transferencia[];
+  formulaVarias: FormulaGeneral; valorVarias: string; incluidaVarias: boolean; metaVarias: string; destinoVarias: DestinoVarias;
+  pago: PagoElegido; partes: ParteReparto[];
+};
+
 function FilaNueva({
   cuenta,
   medioElegido = null,
@@ -1901,6 +1912,53 @@ function FilaNueva({
   // Confirmaciones: pasa a taquilla (como siempre) o se le paga ya por otro método, desde una cuenta de la empresa
   const [pago, setPago] = useState<PagoElegido>(PAGO_POR_TAQUILLA);
   const [partes, setPartes] = useState<ParteReparto[]>(() => partesIniciales("COP", "VES"));
+  // ---------- Borrador: lo escrito y sin registrar sobrevive a una recarga ("Actualizar", F5), fotos incluidas ----------
+  const claveBorrador = `fila-nueva-${cuenta.id}`;
+  const borrador: BorradorFila = {
+    fecha, referencia, persona, cuentaDestino, mtcn, confirmada, resta, modoAbono, cantidad, tasa, esPorcentaje, enCobro,
+    entregaEn, monedaMov, recibeEn, montoDirecto, cajaId, sentidoCaja, comisionIncluida, sinComision, esFactura,
+    imagenesAdjuntas, repartido, varias,
+    transferencias: transferencias.map(({ referencia, remitente, cantidad, captura, dudosa }) => ({ referencia, remitente, cantidad, captura, dudosa })),
+    formulaVarias, valorVarias, incluidaVarias, metaVarias, destinoVarias, pago, partes,
+  };
+  // hay algo que perder: montos, nombres, fotos (la referencia sola no: a veces viene puesta)
+  const borradorConDatos =
+    !!(cantidad.trim() || montoDirecto.trim() || persona.trim() || mtcn.trim() || cuentaDestino.trim() || imagenesAdjuntas.length || valorVarias.trim() || metaVarias.trim()) ||
+    (varias && transferencias.some((t) => t.cantidad.trim() || t.referencia.trim() || t.remitente.trim() || t.captura)) ||
+    (repartido && partes.some((p) => p.cantidad.trim()));
+  // hasta leer lo guardado no se escribe nada (si no, el formulario vacío lo borraría antes de recuperarlo)
+  const [borradorLeido, setBorradorLeido] = useState(false);
+  useEffect(() => {
+    let vigente = true;
+    void leerBorrador<BorradorFila>(claveBorrador).then((b) => {
+      if (!vigente) return;
+      // si ya llegó una captura para leer (se pegó antes de abrir al cliente), manda esa: el borrador se descarta
+      if (b && !capturasLeidas.current) {
+        setFecha(b.fecha); setReferencia(b.referencia); setPersona(b.persona); setCuentaDestino(b.cuentaDestino); setMtcn(b.mtcn);
+        setConfirmada(b.confirmada); setResta(b.resta); setModoAbono(b.modoAbono); setCantidad(b.cantidad); setTasa(b.tasa);
+        setEsPorcentaje(b.esPorcentaje); setEnCobro(b.enCobro); setEntregaEn(b.entregaEn); setMonedaMov(b.monedaMov); setRecibeEn(b.recibeEn);
+        setMontoDirecto(b.montoDirecto); setCajaId(b.cajaId); setSentidoCaja(b.sentidoCaja); setComisionIncluida(b.comisionIncluida);
+        setSinComision(b.sinComision); setEsFactura(b.esFactura); setImagenesAdjuntas(b.imagenesAdjuntas ?? []); setRepartido(b.repartido);
+        setVarias(b.varias); setTransferencias(b.transferencias?.length ? b.transferencias : [transferenciaVacia()]);
+        setFormulaVarias(b.formulaVarias); setValorVarias(b.valorVarias); setIncluidaVarias(b.incluidaVarias); setMetaVarias(b.metaVarias);
+        setDestinoVarias(b.destinoVarias); setPago(b.pago ?? PAGO_POR_TAQUILLA); setPartes(b.partes?.length ? b.partes : partesIniciales("COP", "VES"));
+        setAbierta(true);
+        setAvisoLectura("Se recuperó lo que estaba escrito antes de actualizar la página. Revisalo antes de registrar.");
+      }
+      setBorradorLeido(true);
+    });
+    return () => {
+      vigente = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveBorrador]);
+  useEffect(() => {
+    if (!borradorLeido) return;
+    const reloj = setTimeout(() => void (borradorConDatos ? guardarBorrador(claveBorrador, borrador) : borrarBorrador(claveBorrador)), 400);
+    return () => clearTimeout(reloj);
+    // (el borrador se arma de nuevo en cada render: se guarda cuando cambia alguno de sus datos)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [borradorLeido, borradorConDatos, ...Object.values({ ...borrador, transferencias })]);
   // ---------- Confirmaciones: la captura dice el método (Nequi, Zelle, Remitly…), y con él el medio y la comisión ----------
   const [preguntaMetodo, setPreguntaMetodo] = useState<{ total: string | null; referencia: string | null } | null>(null);
   // lo que dice la captura: "Aquí fue un pago por Bancolombia" (en todos los módulos)
