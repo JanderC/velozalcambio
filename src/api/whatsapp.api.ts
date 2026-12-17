@@ -186,6 +186,8 @@ const j = (jid: string) => encodeURIComponent(jid);
 export const whatsappApi = {
   // Las tres líneas: estado, número vinculado, cola de envío y mensajes sin leer
   lineas: () => api.get<ConexionWa[]>("/whatsapp/lineas"),
+  // por cuál teléfono se le viene hablando a este número (el del último mensaje); null si no hay historial
+  lineaDelCliente: (telefono: string) => api.get<{ linea: LineaWa | null; ultimo: string | null }>(`/whatsapp/linea-del-cliente?telefono=${encodeURIComponent(telefono)}`),
   estado: (linea: LineaWa = 1) => api.get<ConexionWa>(`/whatsapp/estado?linea=${linea}`),
   iniciar: (linea: LineaWa = 1) => api.post<ConexionWa>(`/whatsapp/conexion/iniciar?linea=${linea}`),
   reconectar: (linea: LineaWa = 1) => api.post<ConexionWa>(`/whatsapp/conexion/reconectar?linea=${linea}`),

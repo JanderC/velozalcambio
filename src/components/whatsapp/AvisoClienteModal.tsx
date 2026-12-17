@@ -54,16 +54,25 @@ export function AvisoClienteModal({
   const [linea, setLinea] = useState<LineaWa>(() => lineaInicial(monedaCodigo));
   const [estado, setEstado] = useState<"" | "enviando" | "enviado">("");
   const [error, setError] = useState<string | null>(null);
+  // el teléfono por el que se le viene hablando a este cliente (cada teléfono atiende lo suyo): sale de ese
+  const [detectada, setDetectada] = useState<LineaWa | null>(null);
 
   useEffect(() => {
-    whatsappApi
-      .lineas()
-      .then((l) => {
-        setLineas(l);
-        // si la línea propuesta no está vinculada y otra sí, se pasa a esa
-        setLinea((actual) => (l.find((x) => x.linea === actual)?.estado === "CONECTADO" ? actual : (l.find((x) => x.estado === "CONECTADO")?.linea ?? actual)));
-      })
-      .catch(() => setLineas([]));
+    let vigente = true;
+    const conexiones = whatsappApi.lineas().catch(() => [] as ConexionWa[]);
+    const delCliente = telefono ? whatsappApi.lineaDelCliente(telefono).then((r) => r.linea).catch(() => null) : Promise.resolve(null);
+    void Promise.all([conexiones, delCliente]).then(([l, suya]) => {
+      if (!vigente) return;
+      setLineas(l);
+      const on = (x: LineaWa) => l.find((c) => c.linea === x)?.estado === "CONECTADO";
+      if (suya) setDetectada(suya);
+      // 1) la del cliente si está vinculada; 2) la propuesta si está vinculada; 3) cualquiera vinculada
+      setLinea((actual) => (suya && on(suya) ? suya : on(actual) ? actual : (l.find((x) => x.estado === "CONECTADO")?.linea ?? suya ?? actual)));
+    });
+    return () => {
+      vigente = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const wa = telefonoParaWhatsapp(numero);
@@ -123,6 +132,13 @@ export function AvisoClienteModal({
               );
             })}
           </div>
+          {detectada && (
+            <small className={linea === detectada ? "aviso-cliente-detectada" : "aviso-cliente-alerta"}>
+              {linea === detectada
+                ? `Con este cliente se habla por el teléfono de ${LINEAS_WA.find((x) => x.id === detectada)?.nombre}: sale de ese.`
+                : `Con este cliente se habla por el teléfono de ${LINEAS_WA.find((x) => x.id === detectada)?.nombre}${lineas.find((x) => x.linea === detectada)?.estado === "CONECTADO" ? "." : ", pero ahora no está vinculado."}`}
+            </small>
+          )}
           {!conectada && lineas.length > 0 && <small className="aviso-cliente-alerta">Esa línea no está vinculada ahora: elige otra o ábrelo en WhatsApp.</small>}
         </div>
         {error && <p className="cc-form-error">{error}</p>}

@@ -13,3 +13,5 @@
 .aviso-cliente-acciones { flex-wrap: wrap; }
 .aviso-cliente-acciones .cc-guardar { display: inline-flex; align-items: center; gap: 6px; }
 .aviso-cliente-abrir { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+
+.aviso-cliente-detectada { color: #1a7f37; font-weight: 600; }
