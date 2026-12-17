@@ -70,7 +70,8 @@ function montoTexto(valor: string, moneda: string) {
  *   (me deben o yo debo) más las que se pasaron para allá por ser de poco movimiento.
  * - cajas: Confirmaciones. Los clientes que llegan se crean ahí mismo y se llevan con la misma hoja.
  */
-export function CuentasCorrientesPage({ modo = "corrientes" }: { modo?: "corrientes" | "cobrar" | "cajas" }) {
+// incrustado: va dentro de otra pantalla (Taquilla abre Confirmaciones en una ventana), sin el encabezado general
+export function CuentasCorrientesPage({ modo = "corrientes", incrustado = false }: { modo?: "corrientes" | "cobrar" | "cajas"; incrustado?: boolean }) {
   const { usuario } = useAuth();
   const puedeCrear = usuario?.rol === "ADMIN" || usuario?.rol === "ASESOR";
   const enCobrar = modo === "cobrar";
@@ -249,8 +250,8 @@ export function CuentasCorrientesPage({ modo = "corrientes" }: { modo?: "corrien
   const bancosConfirmaciones = BANCOS_CONFIRMACIONES.flatMap((nombre) => canales.filter((c) => c.nombre === nombre));
 
   return (
-    <div className="cc-page">
-      <Header />
+    <div className={`cc-page ${incrustado ? "cc-incrustado" : ""}`}>
+      {!incrustado && <Header />}
       {viendoHistorial && (
         <HistorialConfirmaciones
           onCerrar={() => setViendoHistorial(false)}

@@ -30,7 +30,8 @@ import { formatearMonto, leerNumero, pctDeComision, sumarDecimales } from "../..
 import "../cuentasCorrientes/cuentasCorrientes.css";
 import { OperacionesTaquilla } from "./OperacionesTaquilla";
 import { HistorialTaquilla } from "./HistorialTaquilla";
-import { ConfirmarPagosModal, textoConfirmada } from "./ConfirmarPagosModal";
+import { textoConfirmada } from "./textoConfirmada";
+import { CuentasCorrientesPage } from "../cuentasCorrientes/CuentasCorrientesPage";
 import { AvisoClienteModal } from "../../components/whatsapp/AvisoClienteModal";
 import { mensajeParaCliente, montoParaMensaje } from "./mensajeCliente";
 import { QuienRetiraModal } from "./QuienRetiraModal";
@@ -74,8 +75,8 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   const [detalle, setDetalle] = useState<SolicitudTaquilla | null>(null);
   // los cierres anteriores y todo lo que hizo esta taquilla
   const [verHistorial, setVerHistorial] = useState(false);
-  // las transferencias por confirmar (Western, Zelle…), juntas en una ventana para confirmarlas
-  const [verConfirmar, setVerConfirmar] = useState(false);
+  // Confirmaciones dentro de taquilla: llega el cliente, transfiere y la cajera le registra la confirmación ahí mismo
+  const [verConfirmaciones, setVerConfirmaciones] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
@@ -104,7 +105,6 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   const pendientes = useMemo(() => (taquilla?.pendientes ?? []).filter(coincide), [taquilla, coincide]);
   const pagadas = useMemo(() => (taquilla?.pagadasHoy ?? []).filter(coincide), [taquilla, coincide]);
   const abierta = taquilla?.sesion.abierta ?? false;
-  const porConfirmarTotal = (taquilla?.pendientes ?? []).filter(porConfirmar).length;
 
   // Protección entre taquillas: al buscar una referencia se mira también si ya se pagó, acá o en la otra taquilla
   const [yaPagadas, setYaPagadas] = useState<SolicitudTaquilla[]>([]);
@@ -407,13 +407,8 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
             </button>
           )}
           {taquilla && (
-            <button
-              className={`cc-btn-secundario tq-caja-accion tq-btn-confirmar-pagos ${porConfirmarTotal ? "con-pendientes" : ""}`}
-              onClick={() => setVerConfirmar(true)}
-              title="Las transferencias por confirmar (Western, Zelle…) con su comprobante: confirmar una o varias de una vez"
-            >
-              <ShieldCheck size={14} /> Confirmar pagos
-              {porConfirmarTotal > 0 && <span className="tq-contador">{porConfirmarTotal}</span>}
+            <button className="cc-btn-secundario tq-caja-accion tq-btn-confirmaciones" onClick={() => setVerConfirmaciones(true)} title="Registrar la confirmación de un cliente que transfiere acá en taquilla (el mismo módulo de Confirmaciones)">
+              <ShieldCheck size={14} /> Confirmaciones
             </button>
           )}
           {taquilla && (
@@ -525,13 +520,12 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
       {/* Sin buscar, las solicitudes van abajo de todo */}
       {!buscando && listas}
 
-      {verConfirmar && taquilla && (
-        <ConfirmarPagosModal
-          taquilla={taquilla}
-          onCambio={setTaquilla}
-          onAvisar={(s) => (setVerConfirmar(false), avisarConfirmada(s))}
-          onCerrar={() => setVerConfirmar(false)}
-        />
+      {verConfirmaciones && (
+        <Modal titulo="Confirmaciones" ancho="ancho" cerrarConEsc={false} onCerrar={() => (setVerConfirmaciones(false), void cargar())}>
+          <div className="tq-confirmaciones">
+            <CuentasCorrientesPage modo="cajas" incrustado />
+          </div>
+        </Modal>
       )}
       {verHistorial && <HistorialTaquilla nombre={taquilla?.caja.nombre ?? `Taquilla ${numero}`} onCerrar={() => setVerHistorial(false)} />}
       {detalle && <DetalleSolicitud solicitud={detalle} accion={detalle.pagado_en ? null : botonPagar(detalle)} onCerrar={() => setDetalle(null)} />}

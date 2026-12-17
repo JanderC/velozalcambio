@@ -6,20 +6,23 @@ export function Modal({
   titulo,
   onCerrar,
   ancho = "angosto",
+  cerrarConEsc = true,
   children,
 }: {
   titulo: string;
   onCerrar: () => void;
   ancho?: "angosto" | "ancho";
+  // false: Esc no la cierra (una ventana con otras adentro: Esc cierra la de adentro, no esta)
+  cerrarConEsc?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
     function alPresionar(e: KeyboardEvent) {
-      if (e.key === "Escape") onCerrar();
+      if (e.key === "Escape" && cerrarConEsc) onCerrar();
     }
     document.addEventListener("keydown", alPresionar);
     return () => document.removeEventListener("keydown", alPresionar);
-  }, [onCerrar]);
+  }, [onCerrar, cerrarConEsc]);
 
   // Portal a <body>: el modal no queda anidado en el DOM de quien lo abre (p. ej. dentro de otro <form>).
   return createPortal(
