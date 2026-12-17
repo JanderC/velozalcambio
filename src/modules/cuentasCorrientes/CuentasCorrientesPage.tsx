@@ -75,33 +75,16 @@ export function CuentasCorrientesPage({ modo = "corrientes" }: { modo?: "corrien
   const puedeCrear = usuario?.rol === "ADMIN" || usuario?.rol === "ASESOR";
   const enCobrar = modo === "cobrar";
   const [canales, setCanales] = useState<Canal[]>([]);
-  // Lo que se tenía abierto (cliente, medio, búsqueda) sigue igual después de recargar la página ("Actualizar", F5):
-  // queda en esta pestaña (sessionStorage). Lo escrito en el formulario lo guarda el borrador de la hoja.
-  const claveVista = `cc-vista-${modo}`;
-  const [vistaGuardada] = useState<{ canalId?: number | ""; buscar?: string; cuentaId?: number | null }>(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(claveVista) ?? "{}") ?? {};
-    } catch {
-      return {};
-    }
-  });
-  const [canalId, setCanalId] = useState<number | "">(() => vistaGuardada.canalId ?? "");
+  const [canalId, setCanalId] = useState<number | "">("");
   const [tipo, setTipo] = useState("");
   const [sentido, setSentido] = useState("");
   // ?buscar=: se llega ya buscando (desde Atención de Solicitudes, para registrar el comprobante de ese cliente)
-  const [buscar, setBuscar] = useState(() => new URLSearchParams(window.location.search).get("buscar") ?? vistaGuardada.buscar ?? "");
+  const [buscar, setBuscar] = useState(() => new URLSearchParams(window.location.search).get("buscar") ?? "");
   const [cuentas, setCuentas] = useState<CuentaCorrienteResumen[]>([]);
   // ?cuenta=: se entra directo a esa cuenta (desde Capital de giros)
   const [parametros] = useSearchParams();
   const [viendoHistorial, setViendoHistorial] = useState(false);
-  const [seleccionadaId, setSeleccionadaId] = useState<number | null>(() => Number(parametros.get("cuenta")) || vistaGuardada.cuentaId || null);
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(claveVista, JSON.stringify({ canalId, buscar, cuentaId: seleccionadaId }));
-    } catch {
-      // no es grave: solo no se recuerda
-    }
-  }, [claveVista, canalId, buscar, seleccionadaId]);
+  const [seleccionadaId, setSeleccionadaId] = useState<number | null>(() => Number(parametros.get("cuenta")) || null);
   // el movimiento encontrado con el buscador: la hoja abre ese día y lo resalta
   // recién creado desde Confirmaciones para cargarle varias transferencias o un pago repartido
   const [abrirCon, setAbrirCon] = useState<{ cuentaId: number; modo: "varias" | "repartido" } | null>(null);
