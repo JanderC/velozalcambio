@@ -99,12 +99,13 @@ export interface EfectivoCaja {
   eur: number;
 }
 
-export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: number, tasaBs = 0, bolivaresAnclados?: number, pesosAnclados?: number, cajas: EfectivoCaja[] = []) {
+export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: number, tasaBs = 0, bolivaresAnclados?: number, pesosAnclados?: number, cajas: EfectivoCaja[] = [], eurosAnclados?: number) {
   const porDefecto: Record<ClaveTasa, number> = { tasaVes: tasaBs, tasaUsd: tasaDolar, tasaZelle: tasaDolar, tasaEur: tasaEuro };
   const fijas = FIJAS.map((f) => {
     const anclada = f.clave === "ves" && bolivaresAnclados !== undefined;
     const pesosDeTabla = f.clave === "cop" && pesosAnclados !== undefined;
-    const cantidad = anclada ? bolivaresAnclados : pesosDeTabla ? pesosAnclados : num(c[f.clave]);
+    const eurosDelSistema = f.clave === "eur" && eurosAnclados !== undefined;
+    const cantidad = anclada ? bolivaresAnclados : pesosDeTabla ? pesosAnclados : eurosDelSistema ? eurosAnclados : num(c[f.clave]);
     const tasa = anclada ? num(c.tasaVes) || tasaBs : f.campoTasa ? num(c[f.campoTasa]) || porDefecto[f.campoTasa] : 1;
     return { ...f, cantidad, tasa, pesos: cantidad * tasa * (f.resta ? -1 : 1) };
   });
@@ -116,7 +117,7 @@ export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: n
   const efectivo = cajas.flatMap((k) => [
     { clave: `${k.nombre}-COP`, nombre: `Efectivo ${k.nombre} · pesos`, moneda: "COP" as const, cantidad: k.cop, tasa: 1, pesos: k.cop },
     { clave: `${k.nombre}-USD`, nombre: `Efectivo ${k.nombre} · dólares`, moneda: "USD" as const, cantidad: k.usd, tasa: num(c.tasasEfectivo?.[`${k.nombre}-USD`]) || tasaUsd, pesos: 0 },
-    ...(k.eur ? [{ clave: `${k.nombre}-EUR`, nombre: `Efectivo ${k.nombre} · euros`, moneda: "EUR" as const, cantidad: k.eur, tasa: num(c.tasasEfectivo?.[`${k.nombre}-EUR`]) || tasaEur, pesos: 0 }] : []),
+    ...(k.eur && eurosAnclados === undefined ? [{ clave: `${k.nombre}-EUR`, nombre: `Efectivo ${k.nombre} · euros`, moneda: "EUR" as const, cantidad: k.eur, tasa: num(c.tasasEfectivo?.[`${k.nombre}-EUR`]) || tasaEur, pesos: 0 }] : []),
   ]).map((e) => ({ ...e, pesos: e.cantidad * e.tasa }));
   const total = [...fijas, ...efectivo, ...usdt, ...otras].reduce((s, f) => s + f.pesos, 0);
   return { fijas, efectivo, usdt, otras, total };
@@ -133,6 +134,7 @@ export function CierreCajaFuerte({
   bolivaresAnclados,
   pesosAnclados,
   cajas = [],
+  eurosAnclados,
   sugerencias,
 }: {
   valor: CierreManual;
@@ -144,9 +146,10 @@ export function CierreCajaFuerte({
   bolivaresAnclados?: number;
   pesosAnclados?: number;
   cajas?: EfectivoCaja[];
+  eurosAnclados?: number;
   sugerencias: Sugerencias | null;
 }) {
-  const c = cuentasDelCierre(valor, tasaDolar, tasaEuro, tasaBs, bolivaresAnclados, pesosAnclados, cajas);
+  const c = cuentasDelCierre(valor, tasaDolar, tasaEuro, tasaBs, bolivaresAnclados, pesosAnclados, cajas, eurosAnclados);
   const poner = (cambio: Partial<CierreManual>) => onCambio({ ...valor, ...cambio });
   const cambiarFila = (lista: "usdt" | "otras", i: number, cambio: Partial<FilaCierre>) => poner({ [lista]: valor[lista].map((f, j) => (j === i ? { ...f, ...cambio } : f)) });
   const quitarFila = (lista: "usdt" | "otras", i: number) => {
@@ -254,6 +257,29 @@ export function CierreCajaFuerte({
                     <td className="num">{pesos(f.cantidad)}</td>
                     <td className="num">
                       <span className="cap-tasa-fija">× 1</span>
+                    </td>
+                    <td className="num cap-calculado">{f.cantidad ? pesos(f.pesos) : "—"}</td>
+                    <td className="cap-quitar">{flechas(idx, fijasOrdenadas.length, (p) => moverFija(idx, p))}</td>
+                  </tr>
+                );
+              // Euros: lo que hay en euros en las cajas, como en Caja Fuerte (la tasa se escribe)
+              if (f.clave === "eur" && eurosAnclados !== undefined)
+                return (
+                  <tr key={f.clave} className="cap-cierre-anclada">
+                    <td>
+                      {f.nombre}
+                      <small> · del sistema (como en Caja Fuerte)</small>
+                    </td>
+                    <td className="num">€{conDecimales(f.cantidad)}</td>
+                    <td className="num">
+                      <input
+                        value={valor.tasaEur}
+                        onChange={(e) => poner({ tasaEur: conPuntos(e.target.value) })}
+                        inputMode="decimal"
+                        placeholder={f.tasa ? formatearMonto(String(f.tasa)) : "tasa"}
+                        disabled={soloLectura}
+                        aria-label="Tasa de los euros"
+                      />
                     </td>
                     <td className="num cap-calculado">{f.cantidad ? pesos(f.pesos) : "—"}</td>
                     <td className="cap-quitar">{flechas(idx, fijasOrdenadas.length, (p) => moverFija(idx, p))}</td>

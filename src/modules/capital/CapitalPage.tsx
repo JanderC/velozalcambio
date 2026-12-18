@@ -444,7 +444,7 @@ export function CapitalPage() {
         nota: nota.trim() || undefined,
       });
       setNota("");
-      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs, t.bolivaresTabla, t.pesosTabla, efectivoCajas).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
+      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs, t.bolivaresTabla, t.pesosTabla, efectivoCajas, sugerencias?.eur).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
       setTimeout(() => setAviso(null), 7000);
       await cargar();
     } catch (e) {
@@ -643,6 +643,7 @@ export function CapitalPage() {
             bolivaresAnclados={t.bolivaresTabla}
             pesosAnclados={t.pesosTabla}
             cajas={efectivoCajas}
+            eurosAnclados={sugerencias?.eur}
             sugerencias={sugerencias}
           />
 
