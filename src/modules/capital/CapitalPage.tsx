@@ -297,6 +297,8 @@ export function CapitalPage() {
     const bolivares = suma(m.bolivares) + bancosVes;
     const bolivaresCop = bolivares * tasaBs;
     // lo mismo que dice "Hay en total" en la tabla Bolívares (solo las cuentas de bolívares), más los anotados a mano
+    // lo mismo que dice "Total en las cuentas" en la tabla Bancolombia y Nequi, más los otros pesos anotados a mano
+    const pesosTabla = (foto.bancos ?? []).filter((b) => (b.moneda ?? "COP") === "COP").reduce((s, b) => s + Number(b.saldos.find((x) => x.codigo === "COP")?.monto ?? 0), 0) + suma(m.pesos);
     const bolivaresTabla = (foto.bancos ?? []).filter((b) => b.moneda === "VES").reduce((s, b) => s + Number(b.saldos.find((x) => x.codigo === "VES")?.monto ?? 0), 0) + suma(m.bolivares);
     const pesosCajas = foto.cajas.flatMap((c) => c.saldos.filter((x) => x.codigo === "COP").map((x) => Number(x.monto))).reduce((s, v) => s + v, 0) + bancosCop;
     const pesosManual = suma(m.pesos);
@@ -356,6 +358,7 @@ export function CapitalPage() {
       bolivares,
       bolivaresCop,
       bolivaresTabla,
+      pesosTabla,
       pesosCajas,
       pesosManual,
       divisasCajas,
@@ -430,7 +433,7 @@ export function CapitalPage() {
         nota: nota.trim() || undefined,
       });
       setNota("");
-      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs, t.bolivaresTabla).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
+      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs, t.bolivaresTabla, t.pesosTabla).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
       setTimeout(() => setAviso(null), 7000);
       await cargar();
     } catch (e) {
@@ -627,6 +630,7 @@ export function CapitalPage() {
             tasaEuro={t.tasaEuro}
             tasaBs={t.tasaBs}
             bolivaresAnclados={t.bolivaresTabla}
+            pesosAnclados={t.pesosTabla}
             sugerencias={sugerencias}
           />
 

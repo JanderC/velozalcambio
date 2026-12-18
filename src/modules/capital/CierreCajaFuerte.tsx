@@ -74,8 +74,8 @@ export interface Sugerencias {
 
 /** Las casillas fijas del cierre, en el orden en que se cuentan; las que no son pesos llevan su tasa a mano. */
 const FIJAS: { clave: Clave; nombre: string; moneda: "COP" | "VES" | "USD" | "EUR"; campoTasa?: ClaveTasa; resta?: boolean }[] = [
-  { clave: "cop", nombre: "Pesos (todas las cuentas)", moneda: "COP" },
-  { clave: "ves", nombre: "Bolívares (todas las cuentas)", moneda: "VES", campoTasa: "tasaVes" },
+  { clave: "cop", nombre: "Bancos Bancolombia y Nequi", moneda: "COP" },
+  { clave: "ves", nombre: "Bancos Venezuela (bolívares)", moneda: "VES", campoTasa: "tasaVes" },
   { clave: "usd", nombre: "Dólares en efectivo", moneda: "USD", campoTasa: "tasaUsd" },
   { clave: "zelle", nombre: "Zelle", moneda: "USD", campoTasa: "tasaZelle" },
   { clave: "eur", nombre: "Euros", moneda: "EUR", campoTasa: "tasaEur" },
@@ -84,11 +84,13 @@ const FIJAS: { clave: Clave; nombre: string; moneda: "COP" | "VES" | "USD" | "EU
 
 /** Cada renglón del cierre en pesos (el total y lo que se guarda con el cuadre salen de acá). */
 // bolivaresAnclados: el total de la tabla Bolívares; si viene, la fila de bolívares sale de ahí (con la tasa de esa tabla)
-export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: number, tasaBs = 0, bolivaresAnclados?: number) {
+// pesosAnclados: el total de la tabla Bancolombia y Nequi; si viene, la fila de pesos sale de ahí
+export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: number, tasaBs = 0, bolivaresAnclados?: number, pesosAnclados?: number) {
   const porDefecto: Record<ClaveTasa, number> = { tasaVes: tasaBs, tasaUsd: tasaDolar, tasaZelle: tasaDolar, tasaEur: tasaEuro };
   const fijas = FIJAS.map((f) => {
     const anclada = f.clave === "ves" && bolivaresAnclados !== undefined;
-    const cantidad = anclada ? bolivaresAnclados : num(c[f.clave]);
+    const pesosDeTabla = f.clave === "cop" && pesosAnclados !== undefined;
+    const cantidad = anclada ? bolivaresAnclados : pesosDeTabla ? pesosAnclados : num(c[f.clave]);
     const tasa = anclada ? tasaBs : f.campoTasa ? num(c[f.campoTasa]) || porDefecto[f.campoTasa] : 1;
     return { ...f, cantidad, tasa, pesos: cantidad * tasa * (f.resta ? -1 : 1) };
   });
@@ -107,6 +109,7 @@ export function CierreCajaFuerte({
   tasaEuro,
   tasaBs = 0,
   bolivaresAnclados,
+  pesosAnclados,
   sugerencias,
 }: {
   valor: CierreManual;
@@ -116,9 +119,10 @@ export function CierreCajaFuerte({
   tasaEuro: number;
   tasaBs?: number;
   bolivaresAnclados?: number;
+  pesosAnclados?: number;
   sugerencias: Sugerencias | null;
 }) {
-  const c = cuentasDelCierre(valor, tasaDolar, tasaEuro, tasaBs, bolivaresAnclados);
+  const c = cuentasDelCierre(valor, tasaDolar, tasaEuro, tasaBs, bolivaresAnclados, pesosAnclados);
   const poner = (cambio: Partial<CierreManual>) => onCambio({ ...valor, ...cambio });
   const cambiarFila = (lista: "usdt" | "otras", i: number, cambio: Partial<FilaCierre>) => poner({ [lista]: valor[lista].map((f, j) => (j === i ? { ...f, ...cambio } : f)) });
   const quitarFila = (lista: "usdt" | "otras", i: number) => {
@@ -183,6 +187,22 @@ export function CierreCajaFuerte({
             {c.fijas.map((f) => {
               const sug = sugerencias?.[f.clave];
               // Bolívares: sale de la tabla Bolívares de abajo (total y tasa), no se escribe acá
+              // Pesos: sale de la tabla Bancolombia y Nequi de abajo
+              if (f.clave === "cop" && pesosAnclados !== undefined)
+                return (
+                  <tr key={f.clave} className="cap-cierre-anclada">
+                    <td>
+                      {f.nombre}
+                      <small> · de la tabla Bancolombia y Nequi</small>
+                    </td>
+                    <td className="num">{pesos(f.cantidad)}</td>
+                    <td className="num">
+                      <span className="cap-tasa-fija">× 1</span>
+                    </td>
+                    <td className="num cap-calculado">{f.cantidad ? pesos(f.pesos) : "—"}</td>
+                    <td />
+                  </tr>
+                );
               if (f.clave === "ves" && bolivaresAnclados !== undefined)
                 return (
                   <tr key={f.clave} className="cap-cierre-anclada">
