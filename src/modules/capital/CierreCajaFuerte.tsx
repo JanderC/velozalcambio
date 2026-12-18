@@ -83,11 +83,13 @@ const FIJAS: { clave: Clave; nombre: string; moneda: "COP" | "VES" | "USD" | "EU
 ];
 
 /** Cada renglón del cierre en pesos (el total y lo que se guarda con el cuadre salen de acá). */
-export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: number, tasaBs = 0) {
+// bolivaresAnclados: el total de la tabla Bolívares; si viene, la fila de bolívares sale de ahí (con la tasa de esa tabla)
+export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: number, tasaBs = 0, bolivaresAnclados?: number) {
   const porDefecto: Record<ClaveTasa, number> = { tasaVes: tasaBs, tasaUsd: tasaDolar, tasaZelle: tasaDolar, tasaEur: tasaEuro };
   const fijas = FIJAS.map((f) => {
-    const cantidad = num(c[f.clave]);
-    const tasa = f.campoTasa ? num(c[f.campoTasa]) || porDefecto[f.campoTasa] : 1;
+    const anclada = f.clave === "ves" && bolivaresAnclados !== undefined;
+    const cantidad = anclada ? bolivaresAnclados : num(c[f.clave]);
+    const tasa = anclada ? tasaBs : f.campoTasa ? num(c[f.campoTasa]) || porDefecto[f.campoTasa] : 1;
     return { ...f, cantidad, tasa, pesos: cantidad * tasa * (f.resta ? -1 : 1) };
   });
   const usdt = c.usdt.map((f) => ({ cantidad: num(f.cantidad), tasa: num(f.tasa) || tasaDolar })).map((f) => ({ ...f, pesos: f.cantidad * f.tasa }));
@@ -104,6 +106,7 @@ export function CierreCajaFuerte({
   tasaDolar,
   tasaEuro,
   tasaBs = 0,
+  bolivaresAnclados,
   sugerencias,
 }: {
   valor: CierreManual;
@@ -112,9 +115,10 @@ export function CierreCajaFuerte({
   tasaDolar: number;
   tasaEuro: number;
   tasaBs?: number;
+  bolivaresAnclados?: number;
   sugerencias: Sugerencias | null;
 }) {
-  const c = cuentasDelCierre(valor, tasaDolar, tasaEuro, tasaBs);
+  const c = cuentasDelCierre(valor, tasaDolar, tasaEuro, tasaBs, bolivaresAnclados);
   const poner = (cambio: Partial<CierreManual>) => onCambio({ ...valor, ...cambio });
   const cambiarFila = (lista: "usdt" | "otras", i: number, cambio: Partial<FilaCierre>) => poner({ [lista]: valor[lista].map((f, j) => (j === i ? { ...f, ...cambio } : f)) });
   const quitarFila = (lista: "usdt" | "otras", i: number) => {
@@ -178,6 +182,22 @@ export function CierreCajaFuerte({
           <tbody>
             {c.fijas.map((f) => {
               const sug = sugerencias?.[f.clave];
+              // Bolívares: sale de la tabla Bolívares de abajo (total y tasa), no se escribe acá
+              if (f.clave === "ves" && bolivaresAnclados !== undefined)
+                return (
+                  <tr key={f.clave} className="cap-cierre-anclada">
+                    <td>
+                      {f.nombre}
+                      <small> · de la tabla Bolívares</small>
+                    </td>
+                    <td className="num">Bs {conDecimales(f.cantidad)}</td>
+                    <td className="num">
+                      <span className="cap-tasa-fija">{f.tasa ? `× ${formatearMonto(String(f.tasa))}` : "falta la tasa"}</span>
+                    </td>
+                    <td className="num cap-calculado">{f.cantidad ? pesos(f.pesos) : "—"}</td>
+                    <td />
+                  </tr>
+                );
               return (
                 <tr key={f.clave} className={f.resta ? "cap-cierre-resta" : ""}>
                   <td>
