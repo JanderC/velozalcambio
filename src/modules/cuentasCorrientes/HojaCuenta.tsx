@@ -174,7 +174,7 @@ const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolea
 ];
 const NOMBRE_MONEDA: Record<string, string> = { VES: "bolívares", USD: "dólares", USDT: "USDT", EUR: "euros", COP: "pesos" };
 // la referencia que pone el botón Abono: "Abono" o "Abono en dólares" (se cambia sola al elegir otra moneda)
-const REFERENCIA_ABONO = /^abono( en [a-záéíóú]+)?$/i;
+const REFERENCIA_ABONO = /^abono( en [a-záéíóú]+| por bancolombia)?$/i;
 
 function fechaCorta(fecha: string) {
   return new Date(fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", year: "2-digit" });
@@ -2407,6 +2407,7 @@ function FilaNueva({
   }
   // "Abonó en": abona 500 dólares a una cuenta en pesos (× tasa) o pesos a una cuenta en dólares (÷ tasa):
   // se convierte a la moneda de la cuenta y eso se le descuenta; a la caja entra lo que trajo (los 500 USD)
+  const porBancolombia = modoAbono && monedaMov === "COP" && /bancolombia/i.test(referencia);
   function abonarEn(codigo: string) {
     const deLaCuenta = codigo === cuenta.moneda_codigo;
     setMonedaMov(codigo);
@@ -2429,6 +2430,12 @@ function FilaNueva({
     if (principal && !principal.porDefecto && !principal.porcentaje) setTasa(principal.valor);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modoAbono, convierte, enCobro, monedaMov, principal?.valor]);
+  // abono por Bancolombia: llegan pesos (se convierten si la cuenta es en otra moneda) y la referencia lo dice
+  function abonarPorBancolombia() {
+    abonarEn("COP");
+    if (!referencia.trim() || REFERENCIA_ABONO.test(referencia.trim())) setReferencia("Abono por Bancolombia");
+    if (!persona.trim()) setPersona("Bancolombia");
+  }
   function salirDeAbono(limpiarReferencia = false) {
     if (!modoAbono) return;
     setModoAbono(false);
@@ -3570,12 +3577,17 @@ function FilaNueva({
                 .map((m) => {
                   const nombre = NOMBRE_MONEDA[m.codigo] ?? m.codigo;
                   return (
-                    <button key={m.id} type="button" className={monedaMov === m.codigo ? "activo" : ""} aria-pressed={monedaMov === m.codigo} onClick={() => abonarEn(m.codigo)}>
+                    <button key={m.id} type="button" className={monedaMov === m.codigo && !porBancolombia ? "activo" : ""} aria-pressed={monedaMov === m.codigo && !porBancolombia} onClick={() => abonarEn(m.codigo)}>
                       {nombre.charAt(0).toUpperCase() + nombre.slice(1)}
                       {m.codigo === cuenta.moneda_codigo ? " · la de la cuenta" : ""}
                     </button>
                   );
                 })}
+              {monedas.some((m) => m.codigo === "COP") && (
+                <button type="button" className={porBancolombia ? "activo" : ""} aria-pressed={porBancolombia} onClick={abonarPorBancolombia} title="Abono en pesos que llegó por Bancolombia">
+                  Bancolombia
+                </button>
+              )}
             </div>
           ) : (
             <label>
