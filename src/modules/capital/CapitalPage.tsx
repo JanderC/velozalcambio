@@ -443,10 +443,25 @@ export function CapitalPage() {
   // la ficha de una cuenta (crear o editar): nombre, banco, últimos 4 dígitos y pago móvil, todo junto
   const [ficha, setFicha] = useState<{ moneda: "COP" | "VES"; bancoId?: number } | null>(null);
   const abrirAccion = (accion: AccionBanco, bancoId: number) => {
+    if (accion === "eliminar") return void eliminarBanco(bancoId);
     if (accion !== "editar") return setAccionBanco({ accion, bancoId });
     const b = sistema?.bancos?.find((x) => x.id === bancoId);
     setFicha({ moneda: b?.moneda === "VES" ? "VES" : "COP", bancoId });
   };
+  async function eliminarBanco(bancoId: number) {
+    const b = sistema?.bancos?.find((x) => x.id === bancoId);
+    if (!window.confirm(`¿Eliminar la cuenta "${b?.nombre ?? ""}" de Capital? Queda guardado su historial, pero ya no sale en la lista ni para pagar.`)) return;
+    try {
+      const r = await capitalApi.eliminarBanco(bancoId);
+      setError(null);
+      setAviso(`Cuenta eliminada: ${r.nombre}.`);
+      setTimeout(() => setAviso(null), 7000);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "No se pudo eliminar la cuenta.");
+    } finally {
+      await recargarSistema();
+    }
+  }
   async function recargarSistema() {
     try {
       setSistema(await capitalApi.sistema());

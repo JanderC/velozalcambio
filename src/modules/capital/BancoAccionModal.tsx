@@ -7,7 +7,7 @@ import { DatosBancoModal } from "./DatosBancoModal";
 import { LibroBancoModal } from "./LibroBancoModal";
 import { TitularCuentaModal } from "./TitularCuentaModal";
 
-export type AccionBanco = "movimiento" | "traslado" | "renombrar" | "historial" | "saldo" | "datos" | "libro" | "editar" | "titular";
+export type AccionBanco = "movimiento" | "traslado" | "renombrar" | "historial" | "saldo" | "datos" | "libro" | "editar" | "titular" | "eliminar";
 
 /** Lo que se va escribiendo, con los puntos de miles puestos solos y decimales con coma. */
 function conPuntos(escrito: string) {

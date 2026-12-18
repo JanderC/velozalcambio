@@ -127,6 +127,7 @@ export const capitalApi = {
   crearBanco: (nombre: string, moneda: string) => api.post<{ id: number; nombre: string }>("/capital/bancos", { nombre, moneda }),
   cargarSaldoBanco: (id: number, moneda: string, saldo: string) =>
     api.post<{ cuenta: string; antes: string; ahora: string; diferencia: string }>(`/capital/bancos/${id}/saldo`, { moneda, saldo }),
+  eliminarBanco: (id: number) => api.delete<{ id: number; nombre: string }>(`/capital/bancos/${id}`),
   renombrarBanco: (id: number, nombre: string) => api.put<{ id: number; nombre: string }>(`/capital/bancos/${id}`, { nombre }),
   movimientoBanco: (id: number, d: { tipo: "INGRESO" | "EGRESO"; moneda: string; monto: string; nota: string }) =>
     api.post<{ cuenta: string; antes: string; ahora: string }>(`/capital/bancos/${id}/movimiento`, d),

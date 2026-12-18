@@ -82,6 +82,9 @@ export function MenuBanco({ onAccion }: { onAccion: (a: AccionBanco) => void }) 
         <button type="button" onClick={(e) => elegir(e, "historial")}>
           Ver movimientos
         </button>
+        <button type="button" className="cap-menu-eliminar" onClick={(e) => elegir(e, "eliminar")}>
+          Eliminar cuenta
+        </button>
       </div>
     </details>
   );
