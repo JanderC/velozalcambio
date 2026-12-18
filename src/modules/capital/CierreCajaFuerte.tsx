@@ -20,6 +20,7 @@ export interface CierreManual {
   eur: string;
   tasaEur: string;
   porCobrar: string;
+  porPagar: string; // lo que se le debe a los clientes: resta del capital
   ves: string; // bolívares de todas las cuentas
   tasaVes: string; // pesos por bolívar
   zelle: string;
@@ -40,6 +41,7 @@ export const CIERRE_INICIAL: CierreManual = {
   eur: "",
   tasaEur: "",
   porCobrar: "",
+  porPagar: "",
   ves: "",
   tasaVes: "",
   zelle: "",
@@ -61,7 +63,7 @@ const conDecimales = (n: number) => `${n < 0 ? "−" : ""}${formatearMonto(Math.
 // un número del sistema escrito como se escribe a mano (para copiarlo en la casilla)
 const comoEscrito = (n: number, decimales: boolean) => conPuntos(decimales ? n.toFixed(2).replace(".", ",") : String(Math.round(n)));
 
-type Clave = "cop" | "ves" | "usd" | "zelle" | "eur" | "porCobrar";
+type Clave = "cop" | "ves" | "usd" | "zelle" | "eur" | "porCobrar" | "porPagar";
 type ClaveTasa = "tasaVes" | "tasaUsd" | "tasaZelle" | "tasaEur";
 export interface Sugerencias {
   cop: number;
@@ -70,6 +72,7 @@ export interface Sugerencias {
   zelle: number;
   eur: number;
   porCobrar: number;
+  porPagar: number;
 }
 
 /** Las casillas fijas del cierre, en el orden en que se cuentan; las que no son pesos llevan su tasa a mano. */
@@ -80,6 +83,7 @@ const FIJAS: { clave: Clave; nombre: string; moneda: "COP" | "VES" | "USD" | "EU
   { clave: "zelle", nombre: "Zelle", moneda: "USD", campoTasa: "tasaZelle" },
   { clave: "eur", nombre: "Euros", moneda: "EUR", campoTasa: "tasaEur" },
   { clave: "porCobrar", nombre: "Por cobrar", moneda: "COP" },
+  { clave: "porPagar", nombre: "Por pagar", moneda: "COP", resta: true },
 ];
 
 /** Cada renglón del cierre en pesos (el total y lo que se guarda con el cuadre salen de acá). */

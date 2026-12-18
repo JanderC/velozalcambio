@@ -394,6 +394,7 @@ export function CapitalPage() {
       zelle: deBancos(["USD"]),
       eur: deCajas("EUR") + deBancos(["EUR"]),
       porCobrar: t.porCobrar,
+      porPagar: t.porPagarCuentas,
     };
   }, [t, foto]);
 
