@@ -901,3 +901,13 @@ label.cc-sin-comision:has(input:checked) { color: #9a3412; font-weight: 600; }
 
 /* Arrastrar una imagen a la pantalla: zona para soltar (no tapa los clics: solo se ve mientras se arrastra) */
 .cc-soltar-aqui { position: fixed; inset: 12px; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 3px dashed #14406f; border-radius: 16px; background: rgba(234, 241, 248, 0.88); color: #14406f; font-size: 1.15rem; font-weight: 700; pointer-events: none; }
+
+/* Buscador pequeño de transferencias (Cuentas Corrientes) */
+.cc-busca-transf{position:relative;margin:4px 0 6px}
+.cc-buscar.chico{padding:2px 8px;font-size:12px;opacity:.9}
+.cc-buscar.chico input{font-size:12px}
+.cc-busca-transf-lista{list-style:none;margin:4px 0 0;padding:0;border:1px solid #e3e3e3;border-radius:8px;background:#fff;max-height:280px;overflow:auto;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.cc-busca-transf-lista li button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:6px 10px;border:0;border-bottom:1px solid #f0f0f0;background:none;text-align:left;cursor:pointer;font-size:12px}
+.cc-busca-transf-lista li button:hover{background:#fff7e6}
+.cc-busca-transf-lista li button span{color:#7a5a12}
+.cc-busca-transf-lista li.vacio{padding:8px 10px;font-size:12px;color:#888}

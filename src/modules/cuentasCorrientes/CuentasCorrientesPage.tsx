@@ -94,6 +94,24 @@ export function CuentasCorrientesPage({ modo = "corrientes", incrustado = false 
     setSeleccionadaId(c.id);
     setIrA(c.movimiento_coincide ? { cuentaId: c.id, id: c.movimiento_coincide.id, fecha: c.movimiento_coincide.fecha, clave: Date.now() } : null);
   };
+  // Buscador pequeño de transferencias (referencia, MTCN, quién envió): el de la lista es solo por cliente
+  const [buscaTransf, setBuscaTransf] = useState("");
+  const [hallazgos, setHallazgos] = useState<CuentaCorrienteResumen[] | null>(null);
+  const [encontrada, setEncontrada] = useState<CuentaCorrienteResumen | null>(null);
+  useEffect(() => {
+    const t = buscaTransf.trim();
+    if (t.length < 3) return setHallazgos(null);
+    let vigente = true;
+    const id = setTimeout(() => {
+      getCuentasCorrientes({ buscar: t, soloTransferencia: true, vista: modo })
+        .then((r) => vigente && setHallazgos(r.filter((c) => c.movimiento_coincide)))
+        .catch(() => vigente && setHallazgos([]));
+    }, 400);
+    return () => {
+      vigente = false;
+      clearTimeout(id);
+    };
+  }, [buscaTransf, modo]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
@@ -230,7 +248,7 @@ export function CuentasCorrientesPage({ modo = "corrientes", incrustado = false 
   // todas las cuentas del cliente abierto: buscando por referencia la lista trae solo la que coincide
   const [cuentasCliente, setCuentasCliente] = useState<CuentaCorrienteResumen[]>([]);
   const [versionCliente, setVersionCliente] = useState(0);
-  const seleccionada = cuentas.find((c) => c.id === seleccionadaId) ?? cuentasCliente.find((c) => c.id === seleccionadaId) ?? null;
+  const seleccionada = cuentas.find((c) => c.id === seleccionadaId) ?? cuentasCliente.find((c) => c.id === seleccionadaId) ?? (encontrada?.id === seleccionadaId ? encontrada : null);
   const clienteAbierto = modo === "cajas" ? seleccionada?.tercero_id : undefined;
   useEffect(() => {
     if (!clienteAbierto) return setCuentasCliente([]);
@@ -337,6 +355,38 @@ export function CuentasCorrientesPage({ modo = "corrientes", incrustado = false 
             <div className="cc-buscar">
               <Search size={15} />
               <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre" aria-label="Buscar cuenta" />
+            </div>
+          )}
+          {!enConfirmaciones && (
+            <div className="cc-busca-transf">
+              <div className="cc-buscar chico">
+                <Search size={13} />
+                <input value={buscaTransf} onChange={(e) => setBuscaTransf(e.target.value)} placeholder="Buscar transferencia: referencia, MTCN, quién envió" aria-label="Buscar transferencia" />
+              </div>
+              {hallazgos && (
+                <ul className="cc-busca-transf-lista">
+                  {hallazgos.length === 0 && <li className="vacio">No aparece en ningún movimiento</li>}
+                  {hallazgos.slice(0, 30).map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEncontrada(c);
+                          abrir(c);
+                          setBuscaTransf("");
+                        }}
+                      >
+                        <b>{c.tercero_nombre}</b>
+                        <span>
+                          {c.movimiento_coincide!.descripcion} · {new Date(c.movimiento_coincide!.fecha).toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", year: "2-digit" })} ·{" "}
+                          {montoTexto(c.movimiento_coincide!.monto.replace(/^-/, ""), c.moneda_codigo)}
+                          {c.movimiento_coincide!.cuantos > 1 ? ` · y ${c.movimiento_coincide!.cuantos - 1} más` : ""}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
           {enConfirmaciones ? null : (

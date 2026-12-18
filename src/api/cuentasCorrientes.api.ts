@@ -316,7 +316,7 @@ export function anularMovimientoCC(movimientoId: number) {
 /** Tope de cuentas que devuelve una búsqueda en Confirmaciones (igual que en el servidor). */
 export const TOPE_BUSQUEDA_CAJAS = 120;
 
-export function getCuentasCorrientes(filtros: { terceroId?: number; cuentaId?: number; canalId?: number; buscar?: string; soloCliente?: boolean; tipoTercero?: string; vista?: "corrientes" | "cobrar" | "pagar" | "cajas" }) {
+export function getCuentasCorrientes(filtros: { terceroId?: number; cuentaId?: number; canalId?: number; buscar?: string; soloCliente?: boolean; soloTransferencia?: boolean; tipoTercero?: string; vista?: "corrientes" | "cobrar" | "pagar" | "cajas" }) {
   const params = new URLSearchParams();
   if (filtros.vista) params.set("vista", filtros.vista);
   if (filtros.terceroId) params.set("terceroId", String(filtros.terceroId));
@@ -324,6 +324,7 @@ export function getCuentasCorrientes(filtros: { terceroId?: number; cuentaId?: n
   if (filtros.canalId) params.set("canalId", String(filtros.canalId));
   if (filtros.buscar?.trim()) params.set("buscar", filtros.buscar.trim());
   if (filtros.soloCliente) params.set("soloCliente", "1");
+  if (filtros.soloTransferencia) params.set("soloTransferencia", "1");
   if (filtros.tipoTercero) params.set("tipoTercero", filtros.tipoTercero);
   const q = params.toString();
   return api.get<CuentaCorrienteResumen[]>(`/cuentas-corrientes${q ? `?${q}` : ""}`);
