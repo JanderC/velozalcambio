@@ -8,7 +8,6 @@ import logoBdv from "../../assets/bancos/bdv.png";
 
 // El logo de cada banco de Venezuela (por su código); los que no tienen, sus iniciales
 const LOGOS: Record<string, string> = { "0102": logoBdv };
-const CORTOS: Record<string, string> = { "0102": "BDV", "0108": "BBVA", "0134": "BAN", "0105": "MER", "0191": "BNC", "0172": "BAM", "0114": "BCB", "0174": "BPL" };
 
 /** Una cuenta de bolívares en una fila: el banco (logo), sus últimos 4 dígitos y el pago móvil. */
 function identidadBs(b: BancoDelSistema) {
@@ -24,8 +23,8 @@ function identidadBs(b: BancoDelSistema) {
   };
 }
 function LogoBanco({ codigo }: { codigo: string | null }) {
-  if (codigo && LOGOS[codigo]) return <img className="cap-logo-banco" src={LOGOS[codigo]} alt="" aria-hidden="true" />;
-  return <span className="cap-logo-banco cap-logo-iniciales">{(codigo && CORTOS[codigo]) ?? "Bs"}</span>;
+  // todas con el símbolo de Venezuela (el de su banco si lo tiene)
+  return <img className="cap-logo-banco" src={(codigo && LOGOS[codigo]) || logoBdv} alt="" aria-hidden="true" />;
 }
 
 const pesos = (n: number) => `${n < 0 ? "−" : ""}$${formatearMonto(String(Math.round(Math.abs(n))))}`;
