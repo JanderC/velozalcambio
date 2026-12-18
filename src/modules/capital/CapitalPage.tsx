@@ -296,6 +296,8 @@ export function CapitalPage() {
     const bancosVes = bancosEn(["VES"]);
     const bolivares = suma(m.bolivares) + bancosVes;
     const bolivaresCop = bolivares * tasaBs;
+    // lo mismo que dice "Hay en total" en la tabla Bolívares (solo las cuentas de bolívares), más los anotados a mano
+    const bolivaresTabla = (foto.bancos ?? []).filter((b) => b.moneda === "VES").reduce((s, b) => s + Number(b.saldos.find((x) => x.codigo === "VES")?.monto ?? 0), 0) + suma(m.bolivares);
     const pesosCajas = foto.cajas.flatMap((c) => c.saldos.filter((x) => x.codigo === "COP").map((x) => Number(x.monto))).reduce((s, v) => s + v, 0) + bancosCop;
     const pesosManual = suma(m.pesos);
     // dólares y euros de las cajas, cada caja con su tasa (o la general)
@@ -353,6 +355,7 @@ export function CapitalPage() {
       pagarFuera,
       bolivares,
       bolivaresCop,
+      bolivaresTabla,
       pesosCajas,
       pesosManual,
       divisasCajas,
@@ -427,7 +430,7 @@ export function CapitalPage() {
         nota: nota.trim() || undefined,
       });
       setNota("");
-      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs, t.bolivares).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
+      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs, t.bolivaresTabla).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
       setTimeout(() => setAviso(null), 7000);
       await cargar();
     } catch (e) {
@@ -623,7 +626,7 @@ export function CapitalPage() {
             tasaDolar={t.tasaDolar}
             tasaEuro={t.tasaEuro}
             tasaBs={t.tasaBs}
-            bolivaresAnclados={t.bolivares}
+            bolivaresAnclados={t.bolivaresTabla}
             sugerencias={sugerencias}
           />
 
