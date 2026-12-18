@@ -51,6 +51,7 @@ interface Manual {
   restarConfirmaciones: boolean;
   usdt: FilaCierre[]; // ya no se usa: el USDT se escribe en el cierre de la Caja Fuerte (queda por los cuadres viejos)
   cierre: CierreManual; // el cierre de la Caja Fuerte, a mano
+  ordenBancos: number[]; // el orden en que se ven las cuentas de banco (se mueven con las flechas)
 }
 // un cliente con saldo: lo que me debe (o le debo), en la moneda de su cuenta
 interface ClienteSaldo {
@@ -96,6 +97,7 @@ const MANUAL_INICIAL: Manual = {
   restarConfirmaciones: false,
   usdt: [filaCierre()],
   cierre: CIERRE_INICIAL,
+  ordenBancos: [],
 };
 // lo guardado antes de que existiera alguna parte (USDT, cierre) se completa con lo vacío
 const completar = (m: Partial<Manual>): Manual => ({ ...MANUAL_INICIAL, ...m, cierre: { ...CIERRE_INICIAL, ...(m.cierre ?? {}) } });
@@ -728,6 +730,8 @@ export function CapitalPage() {
             onAccion={abrirAccion}
             onCrear={() => setFicha({ moneda: "COP" })}
             onCierre={(valores) => registrarCierre("COP", valores)}
+            orden={manual.ordenBancos}
+            onOrdenar={(ids) => cambiar("ordenBancos", ids)}
           >
             <ManoDe titulo="Otros pesos (fuera del sistema)" abierto={manual.pesos.some((f) => f.nombre.trim() || f.monto.trim())} total={pesos(t.pesosManual)}>
               {tablaFilas("pesos", "Persona o cuenta", "Pesos", true)}
@@ -743,6 +747,8 @@ export function CapitalPage() {
             onAccion={abrirAccion}
             onCrear={() => setFicha({ moneda: "VES" })}
             onCierre={(valores) => registrarCierre("VES", valores)}
+            orden={manual.ordenBancos}
+            onOrdenar={(ids) => cambiar("ordenBancos", ids)}
           >
             <ManoDe
               titulo="Otros bolívares (fuera del sistema)"

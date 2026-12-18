@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Check, MoreHorizontal, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, MoreHorizontal, Plus } from "lucide-react";
 import type { BancoDelSistema } from "../../api/capital.api";
 import { formatearMonto, leerNumero } from "../../utils/montos";
 import type { AccionBanco } from "./BancoAccionModal";
@@ -102,6 +102,8 @@ export function CuadroBancos({
   onAccion,
   onCrear,
   onCierre,
+  orden = [],
+  onOrdenar,
   children,
 }: {
   titulo: string;
@@ -113,9 +115,25 @@ export function CuadroBancos({
   onAccion: (accion: AccionBanco, bancoId: number) => void;
   onCrear: () => void; // abre el formulario de la cuenta nueva
   onCierre: (valores: { bancoId: number; saldo: string }[]) => Promise<boolean>;
+  orden?: number[]; // ids de las cuentas en el orden elegido (las que no están, al final)
+  onOrdenar?: (ids: number[]) => void;
   children?: ReactNode; // lo que se anota a mano (personas, otras cuentas fuera del sistema)
 }) {
   const [cierre, setCierre] = useState<Record<number, string>>({});
+  // en el orden elegido con las flechas
+  const pos = (id: number) => {
+    const i = orden.indexOf(id);
+    return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  bancos = [...bancos].sort((a, b) => pos(a.id) - pos(b.id) || a.id - b.id);
+  const mover = (i: number, paso: -1 | 1) => {
+    const j = i + paso;
+    if (!onOrdenar || j < 0 || j >= bancos.length) return;
+    const ids = bancos.map((b) => b.id);
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    // se conserva el orden de las cuentas de la otra tabla
+    onOrdenar([...ids, ...orden.filter((id) => !ids.includes(id))]);
+  };
   const [registrando, setRegistrando] = useState(false);
   const fmt = (n: number) => (moneda === "COP" ? pesos(n) : `Bs ${conDecimales(n)}`);
   const total = bancos.reduce((s, b) => s + saldoDe(b, moneda), 0);
@@ -150,7 +168,7 @@ export function CuadroBancos({
             </tr>
           </thead>
           <tbody>
-            {bancos.map((b) => {
+            {bancos.map((b, i) => {
               const enSistema = saldoDe(b, moneda);
               const escrito = cierre[b.id]?.trim() ? leerNumero(cierre[b.id]!) : null;
               const diferencia = escrito !== null ? Number(escrito) - enSistema : 0;
@@ -200,6 +218,16 @@ export function CuadroBancos({
                   )}
                   {!soloLectura && (
                     <td className="cap-menu-celda">
+                      {onOrdenar && (
+                        <span className="cap-mover">
+                          <button type="button" onClick={() => mover(i, -1)} disabled={i === 0} aria-label="Subir" title="Subir">
+                            <ArrowUp size={13} />
+                          </button>
+                          <button type="button" onClick={() => mover(i, 1)} disabled={i === bancos.length - 1} aria-label="Bajar" title="Bajar">
+                            <ArrowDown size={13} />
+                          </button>
+                        </span>
+                      )}
                       <MenuBanco onAccion={(a) => onAccion(a, b.id)} />
                     </td>
                   )}

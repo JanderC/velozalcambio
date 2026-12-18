@@ -382,3 +382,9 @@ td .cap-menu { margin-left: 6px; }
 .cap-titular-falta { margin: 0; padding: 10px 12px; border-radius: 8px; background: #fffbeb; color: #92400e; font-size: 0.88rem; }
 .cap-titular-mano { display: grid; gap: 10px; margin: 0; padding: 12px; border: 1px solid #e5e7eb; border-radius: 10px; }
 .cap-titular-mano legend { padding: 0 6px; font-size: 0.82rem; font-weight: 700; }
+
+/* subir y bajar una cuenta de banco */
+.cap-mover{display:inline-flex;gap:2px;margin-right:4px;vertical-align:middle}
+.cap-mover button{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:1px solid #d6dbe3;border-radius:6px;background:#fff;color:#334155;cursor:pointer}
+.cap-mover button:hover:not(:disabled){background:#eef2ff}
+.cap-mover button:disabled{opacity:.3;cursor:default}
