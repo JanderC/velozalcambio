@@ -409,6 +409,16 @@ export function CapitalPage() {
     cambiar(lista, (nueva.length ? nueva : [lista === "dolaresFuera" || lista === "dolaresPorPagar" ? divisaVacia() : filaVacia()]) as never);
   };
 
+  // el efectivo de la Caja Fuerte y de cada taquilla, para el cierre general (cada una por separado)
+  const efectivoCajas = useMemo(
+    () =>
+      (t?.cajasAhora ?? [])
+        .filter((c) => c.tipo === "FUERTE" || /^taquilla/i.test(c.nombre))
+        .sort((a, b) => Number(b.tipo === "FUERTE") - Number(a.tipo === "FUERTE") || a.nombre.localeCompare(b.nombre, "es", { numeric: true }))
+        .map((c) => ({ nombre: c.nombre, cop: c.cop, usd: c.usd, eur: c.eur })),
+    [t]
+  );
+
   async function guardar() {
     if (!t || !fotoActual) return;
     if (!t.tasaDolar) return setError("Escribí la tasa del dólar antes de guardar el cuadre.");
@@ -434,7 +444,7 @@ export function CapitalPage() {
         nota: nota.trim() || undefined,
       });
       setNota("");
-      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs, t.bolivaresTabla, t.pesosTabla).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
+      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs, t.bolivaresTabla, t.pesosTabla, efectivoCajas).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
       setTimeout(() => setAviso(null), 7000);
       await cargar();
     } catch (e) {
@@ -632,6 +642,7 @@ export function CapitalPage() {
             tasaBs={t.tasaBs}
             bolivaresAnclados={t.bolivaresTabla}
             pesosAnclados={t.pesosTabla}
+            cajas={efectivoCajas}
             sugerencias={sugerencias}
           />
 
