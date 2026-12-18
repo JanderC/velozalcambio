@@ -32,6 +32,7 @@ export interface CierreManual {
   cobrarFuera: string;
   usdt: FilaCierre[];
   otras: FilaCierre[];
+  tasasEfectivo?: Record<string, string>; // la tasa de los dólares/euros de cada caja, a mano
   orden?: string[]; // el orden de las filas fijas (se mueven con las flechas)
 }
 export const filaCierre = (nombre = ""): FilaCierre => ({ nombre, cantidad: "", tasa: "" });
@@ -104,7 +105,7 @@ export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: n
     const anclada = f.clave === "ves" && bolivaresAnclados !== undefined;
     const pesosDeTabla = f.clave === "cop" && pesosAnclados !== undefined;
     const cantidad = anclada ? bolivaresAnclados : pesosDeTabla ? pesosAnclados : num(c[f.clave]);
-    const tasa = anclada ? tasaBs : f.campoTasa ? num(c[f.campoTasa]) || porDefecto[f.campoTasa] : 1;
+    const tasa = anclada ? num(c.tasaVes) || tasaBs : f.campoTasa ? num(c[f.campoTasa]) || porDefecto[f.campoTasa] : 1;
     return { ...f, cantidad, tasa, pesos: cantidad * tasa * (f.resta ? -1 : 1) };
   });
   const usdt = c.usdt.map((f) => ({ cantidad: num(f.cantidad), tasa: num(f.tasa) || tasaDolar })).map((f) => ({ ...f, pesos: f.cantidad * f.tasa }));
@@ -114,9 +115,9 @@ export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: n
   const tasaEur = num(c.tasaEur) || tasaEuro;
   const efectivo = cajas.flatMap((k) => [
     { clave: `${k.nombre}-COP`, nombre: `Efectivo ${k.nombre} · pesos`, moneda: "COP" as const, cantidad: k.cop, tasa: 1, pesos: k.cop },
-    { clave: `${k.nombre}-USD`, nombre: `Efectivo ${k.nombre} · dólares`, moneda: "USD" as const, cantidad: k.usd, tasa: tasaUsd, pesos: k.usd * tasaUsd },
-    ...(k.eur ? [{ clave: `${k.nombre}-EUR`, nombre: `Efectivo ${k.nombre} · euros`, moneda: "EUR" as const, cantidad: k.eur, tasa: tasaEur, pesos: k.eur * tasaEur }] : []),
-  ]);
+    { clave: `${k.nombre}-USD`, nombre: `Efectivo ${k.nombre} · dólares`, moneda: "USD" as const, cantidad: k.usd, tasa: num(c.tasasEfectivo?.[`${k.nombre}-USD`]) || tasaUsd, pesos: 0 },
+    ...(k.eur ? [{ clave: `${k.nombre}-EUR`, nombre: `Efectivo ${k.nombre} · euros`, moneda: "EUR" as const, cantidad: k.eur, tasa: num(c.tasasEfectivo?.[`${k.nombre}-EUR`]) || tasaEur, pesos: 0 }] : []),
+  ]).map((e) => ({ ...e, pesos: e.cantidad * e.tasa }));
   const total = [...fijas, ...efectivo, ...usdt, ...otras].reduce((s, f) => s + f.pesos, 0);
   return { fijas, efectivo, usdt, otras, total };
 }
@@ -267,7 +268,14 @@ export function CierreCajaFuerte({
                     </td>
                     <td className="num">Bs {conDecimales(f.cantidad)}</td>
                     <td className="num">
-                      <span className="cap-tasa-fija">{f.tasa ? `× ${formatearMonto(String(f.tasa))}` : "falta la tasa"}</span>
+                      <input
+                        value={valor.tasaVes}
+                        onChange={(e) => poner({ tasaVes: conPuntos(e.target.value) })}
+                        inputMode="decimal"
+                        placeholder={f.tasa ? formatearMonto(String(f.tasa)) : "tasa"}
+                        disabled={soloLectura}
+                        aria-label="Tasa de los bolívares"
+                      />
                     </td>
                     <td className="num cap-calculado">{f.cantidad ? pesos(f.pesos) : "—"}</td>
                     <td className="cap-quitar">{flechas(idx, fijasOrdenadas.length, (p) => moverFija(idx, p))}</td>
@@ -316,7 +324,18 @@ export function CierreCajaFuerte({
                 </td>
                 <td className="num">{e.moneda === "COP" ? pesos(e.cantidad) : `${e.moneda === "EUR" ? "€" : "US$"}${conDecimales(e.cantidad)}`}</td>
                 <td className="num">
-                  <span className="cap-tasa-fija">{e.moneda === "COP" ? "× 1" : e.tasa ? `× ${formatearMonto(String(e.tasa))}` : "falta la tasa"}</span>
+                  {e.moneda === "COP" ? (
+                    <span className="cap-tasa-fija">× 1</span>
+                  ) : (
+                    <input
+                      value={valor.tasasEfectivo?.[e.clave] ?? ""}
+                      onChange={(ev) => poner({ tasasEfectivo: { ...(valor.tasasEfectivo ?? {}), [e.clave]: conPuntos(ev.target.value) } })}
+                      inputMode="decimal"
+                      placeholder={e.tasa ? formatearMonto(String(e.tasa)) : "tasa"}
+                      disabled={soloLectura}
+                      aria-label={`Tasa de ${e.nombre}`}
+                    />
+                  )}
                 </td>
                 <td className="num cap-calculado">{e.cantidad ? pesos(e.pesos) : "—"}</td>
                 <td />
