@@ -184,7 +184,7 @@ function fechaCorta(fecha: string) {
 
 function Monto({ valor, simbolo = "$" }: { valor: string; simbolo?: string }) {
   const negativo = valor.startsWith("-");
-  return <span className={negativo ? "cc-neg" : ""}>{negativo ? `- ${simbolo}${formatearMonto(valor.slice(1))}` : `${simbolo}${formatearMonto(valor)}`}</span>;
+  return <span className={negativo ? "cc-neg" : ""}>{negativo ? `- ${simbolo}${formatearMonto(valor.slice(1), simbolo)}` : `${simbolo}${formatearMonto(valor, simbolo)}`}</span>;
 }
 
 // Confirmaciones: las operaciones que se hacen, iguales para todos los clientes (no lo último que se le escribió a cada uno)
@@ -568,7 +568,7 @@ export function HojaCuenta({
   // Lo marcado como imagen para el cliente: solo esas operaciones y sus sumas, sin el saldo de la cuenta
   async function mostrarSeleccion() {
     if (!estado) return;
-    const dinero = (v: string) => `${v.startsWith("-") ? "- " : ""}${simbolo}${formatearMonto(v.replace(/^-/, ""))}`;
+    const dinero = (v: string) => `${v.startsWith("-") ? "- " : ""}${simbolo}${formatearMonto(v.replace(/^-/, ""), simbolo)}`;
     const conMeta = nMeta && falta !== null;
     const pie = [
       ...(hayCantidades ? [{ etiqueta: "Suma de cantidades", valor: formatearMonto(sumaCantidad) }] : []),
@@ -658,13 +658,13 @@ export function HojaCuenta({
           // En Confirmaciones no se muestra: esa tasa sale de movimientos de otros clientes y confunde.
           { codigo: "COP", tasa: actual.valor_moneda, equivalente: multiplicarDecimales(saldoActual.replace(/^-/, ""), actual.valor_moneda, 0) }
         : null;
-  const equivalenteTexto = cobro ? (cobro.codigo === "COP" ? `$${formatearMonto(cobro.equivalente)} COP` : `${formatearMonto(cobro.equivalente)} ${cobro.codigo}`) : "";
+  const equivalenteTexto = cobro ? (cobro.codigo === "COP" ? `$${formatearMonto(cobro.equivalente, "COP")} COP` : `${formatearMonto(cobro.equivalente)} ${cobro.codigo}`) : "";
   // Igual que el Excel: en negativo es lo que yo le debo.
   // En Confirmaciones el saldo se lee al revés: lo que le compramos al cliente (en positivo) es plata que nosotros le debemos
   const lecturaSaldo = !/[1-9]/.test(saldoActual) ? "Saldo" : saldoActual.startsWith("-") !== esConfirmaciones ? "Yo le debo" : "Me debe";
   // Enlace a WhatsApp (sin API): abre el chat del cliente con el mensaje ya escrito, listo para enviar
   const telefono = telefonoWhatsApp(estado?.cuenta.tercero_telefono ?? cuenta.tercero_telefono);
-  const saldoSinSigno = `${simbolo}${formatearMonto(saldoActual.replace(/^-/, ""))}${sufijo}`;
+  const saldoSinSigno = `${simbolo}${formatearMonto(saldoActual.replace(/^-/, ""), simbolo)}${sufijo}`;
   // Confirmaciones · Pagar todo (como en Cuentas por Cobrar): me debe y pagó, o yo le debo y se le paga
   // Yo le debo: qué confirmaciones no se le han pagado y de qué día es cada una (para leer de dónde sale el saldo)
   const [sinPagar, setSinPagar] = useState<ConfirmacionSinPagar[]>([]);
@@ -704,11 +704,11 @@ export function HojaCuenta({
   }
   function armarAviso(a: Aviso) {
     if (a.texto) return a.texto; // el mensaje ya armado (varias operaciones juntas)
-    const monto = `${simbolo}${formatearMonto(a.monto)}${sufijo}`;
+    const monto = `${simbolo}${formatearMonto(a.monto, simbolo)}${sufijo}`;
     const lineaRef = refDeDescripcion(a.descripcion);
     // Debajo de todo, como referencia: el total que mandó el cliente y la comisión con la que queda lo que recibe
     const pie = a.enviado
-      ? `\n\nReferencia: envió ${simbolo}${formatearMonto(a.enviado)}${sufijo}${a.comision && /[1-9]/.test(a.comision) ? ` · comisión ${formatearMonto(a.comision)}%` : ""}`
+      ? `\n\nReferencia: envió ${simbolo}${formatearMonto(a.enviado, simbolo)}${sufijo}${a.comision && /[1-9]/.test(a.comision) ? ` · comisión ${formatearMonto(a.comision)}%` : ""}`
       : "";
     const aviso = (frase: string, ...lineas: string[]) => `Estimado(a), le informamos que ${frase}\n\n${lineas.join("\n")}${pie}`;
     // operación en bolívares: su propio formato (monto en Bs, tasa, lo que recibe y el beneficiario)
@@ -821,7 +821,7 @@ export function HojaCuenta({
         })
       : [];
   function construirAvisoDeVarias(movs: FilaEstadoCuenta[]) {
-    const plata = (v: string) => `${simbolo}${formatearMonto(v)}${sufijo}`;
+    const plata = (v: string) => `${simbolo}${formatearMonto(v, simbolo)}${sufijo}`;
     // todas llegaron en pesos: un solo mensaje "Fondos recibidos" con todas las referencias y el total
     const enPesos = movs.map((m) => datosPesos(m, cuenta.moneda_codigo));
     if (esConfirmaciones && enPesos.every(Boolean)) {
@@ -1031,9 +1031,9 @@ export function HojaCuenta({
           {referenciaEnvio && (
             <small className="cc-equivalente">
               Referencia: envió {simbolo}
-              {formatearMonto(referenciaEnvio.enviado)}
+              {formatearMonto(referenciaEnvio.enviado, simbolo)}
               {sufijo} · comisión {formatearMonto(referenciaEnvio.comision)}% · recibe {simbolo}
-              {formatearMonto(referenciaEnvio.monto)}
+              {formatearMonto(referenciaEnvio.monto, simbolo)}
               {sufijo}
             </small>
           )}
@@ -3036,7 +3036,7 @@ function FilaNueva({
     const tope = codigoMonto === "COP" ? 100_000_000 : codigoMonto === "VES" ? 50_000_000 : 50_000;
     if (!enConfirmaciones && montoNumero > tope) {
       const seguir = window.confirm(
-        `Revisá el monto\n\nEl movimiento va a quedar por ${formatearMonto(sinSigno(montoConSigno))} ${codigoMonto}${nCantidad ? ` (cantidad ${formatearMonto(sinSigno(nCantidad))})` : ""}.\n` +
+        `Revisá el monto\n\nEl movimiento va a quedar por ${formatearMonto(sinSigno(montoConSigno), codigoMonto)} ${codigoMonto}${nCantidad ? ` (cantidad ${formatearMonto(sinSigno(nCantidad))})` : ""}.\n` +
           `Es un monto muy grande: ¿no se pegó una referencia donde va la cantidad?\n\n¿Registrarlo igual?`
       );
       if (!seguir) return setError("No se agregó: revisá la cantidad (puede que se haya pegado una referencia).");
@@ -3047,7 +3047,7 @@ function FilaNueva({
       const campoMoneda = enConfirmaciones ? "Se entrega en" : "Moneda a recibir";
       const seguir = window.confirm(
         `Revisá la moneda\n\n${formatearMonto(sinSigno(nCantidad!))} × ${formatearMonto(nTasa!)} = ${formatearMonto(monto!)}, y va a quedar anotado en ${codigoMonto}.\n` +
-          `Con esa tasa el total suele ser en pesos: en "${campoMoneda}" elegí Pesos (COP).\n\n¿Registrarlo igual como ${formatearMonto(monto!)} ${codigoMonto}?`
+          `Con esa tasa el total suele ser en pesos: en "${campoMoneda}" elegí Pesos (COP).\n\n¿Registrarlo igual como ${formatearMonto(monto!, codigoMonto)} ${codigoMonto}?`
       );
       if (!seguir) return setError(`No se agregó: el total iba a quedar como ${formatearMonto(monto!)} ${codigoMonto}. Elegí la moneda correcta en "${campoMoneda}".`);
     }
@@ -3097,7 +3097,7 @@ function FilaNueva({
         )
         .catch(() => undefined); // sin conexión para consultar: no se frena la carga
       if (igual) {
-        const cuanto = igual.cantidad_base ? formatearMonto(sinSigno(igual.cantidad_base)) : `${simbolo}${formatearMonto(sinSigno(igual.monto))}`;
+        const cuanto = igual.cantidad_base ? formatearMonto(sinSigno(igual.cantidad_base)) : `${simbolo}${formatearMonto(sinSigno(igual.monto), simbolo)}`;
         const parecido: CaptureParecido = {
           id: igual.id,
           transferencia_id: null,
@@ -3631,7 +3631,7 @@ function FilaNueva({
                 <>
                   {" "}
                   <b className="cc-abono-cuenta">
-                    {formatearMonto(sinSigno(nCantidad))} {monedaMov} {enCobro ? "÷" : "×"} {formatearMonto(nTasa)} = {formatearMonto(monto)} {codigoMonto}
+                    {formatearMonto(sinSigno(nCantidad))} {monedaMov} {enCobro ? "÷" : "×"} {formatearMonto(nTasa)} = {formatearMonto(monto, codigoMonto)} {codigoMonto}
                   </b>
                 </>
               )}
@@ -3892,7 +3892,7 @@ function FilaNueva({
         <label className="cc-c-num monto">
           {abonoDirecto ? `Monto del abono (${codigoMonto})` : modoAbono ? `Se abona en ${codigoMonto}` : "Monto"}
           {conTasa ? (
-            <output className={`cc-resultado ${resta ? "cc-neg" : ""}`}>{monto ? `${resta ? "- " : ""}${simbolo}${formatearMonto(monto)}${otraMoneda ? ` ${codigoMonto}` : ""}` : "—"}</output>
+            <output className={`cc-resultado ${resta ? "cc-neg" : ""}`}>{monto ? `${resta ? "- " : ""}${simbolo}${formatearMonto(monto, simbolo)}${otraMoneda ? ` ${codigoMonto}` : ""}` : "—"}</output>
           ) : (
             <input
               value={montoDirecto}
@@ -3902,7 +3902,7 @@ function FilaNueva({
               autoComplete="off"
             />
           )}
-          <small>{!conTasa && nDirecto ? `${resta ? "- " : ""}${simbolo}${formatearMonto(sinSigno(nDirecto))}` : " "}</small>
+          <small>{!conTasa && nDirecto ? `${resta ? "- " : ""}${simbolo}${formatearMonto(sinSigno(nDirecto), simbolo)}` : " "}</small>
         </label>
         <button type="submit" className="cc-guardar" disabled={ocupado} aria-busy={ocupado}>
           {ocupado ? (
@@ -3990,7 +3990,7 @@ function FilaNueva({
           Lo enviado ya trae el {formatearMonto(nEscrita)}% sumado
           <small>
             {montoSiIncluida
-              ? `Marcalo si mandó el monto con la comisión encima: recibe ${simbolo}${formatearMonto(montoSiIncluida)} y queda registrado lo que envió.`
+              ? `Marcalo si mandó el monto con la comisión encima: recibe ${simbolo}${formatearMonto(montoSiIncluida, simbolo)} y queda registrado lo que envió.`
               : "Ej.: mandó 10.600 = 10.000 + 6%. Recibe 10.000 y queda registrado que envió 10.600."}
           </small>
         </label>
@@ -4055,7 +4055,7 @@ function FilaNueva({
             {formatearMonto(sinSigno(nCantidad))} {codigoDivision} ÷ {formatearMonto(nEscrita)} ={" "}
             <strong>
               {simbolo}
-              {formatearMonto(monto)} {codigoMonto}
+              {formatearMonto(monto, simbolo)} {codigoMonto}
             </strong>{" "}
             en la contabilidad
           </span>
@@ -4065,20 +4065,20 @@ function FilaNueva({
             {incluida ? (
               <>
                 {simbolo}
-                {formatearMonto(sinSigno(nCantidad))} ya trae el {formatearMonto(nEscrita)}% sumado ={" "}
+                {formatearMonto(sinSigno(nCantidad), simbolo)} ya trae el {formatearMonto(nEscrita)}% sumado ={" "}
               </>
             ) : comisionDescuenta ? (
               <>
                 {simbolo}
-                {formatearMonto(sinSigno(nCantidad))} {exonerado ? `sin comisión (${esFactura ? "pago de factura" : "familiar o amigo"})` : `− ${formatearMonto(nEscrita)}% de comisión`} ={" "}
+                {formatearMonto(sinSigno(nCantidad), simbolo)} {exonerado ? `sin comisión (${esFactura ? "pago de factura" : "familiar o amigo"})` : `− ${formatearMonto(nEscrita)}% de comisión`} ={" "}
               </>
             ) : (
               <>
                 Comisión: el {formatearMonto(nEscrita)}% de {simbolo}
-                {formatearMonto(sinSigno(nCantidad))} ={" "}
+                {formatearMonto(sinSigno(nCantidad), simbolo)} ={" "}
               </>
             )}
-            <strong>{simbolo}{formatearMonto(monto)}</strong>
+            <strong>{simbolo}{formatearMonto(monto, simbolo)}</strong>
           </span>
         )}
         {totalNuevo && (

@@ -58,7 +58,7 @@ const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, 
 
 function montoTexto(valor: string, moneda: string) {
   const negativo = valor.startsWith("-");
-  const numero = formatearMonto(negativo ? valor.slice(1) : valor);
+  const numero = formatearMonto(negativo ? valor.slice(1) : valor, moneda);
   const conMoneda = moneda === "COP" ? `$${numero}` : `${numero} ${moneda}`;
   return negativo ? `- ${conMoneda}` : conMoneda;
 }

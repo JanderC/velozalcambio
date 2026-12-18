@@ -53,7 +53,7 @@ function lineasDelCuadro(estado: EstadoCuenta): { titulo: string; lineas: LineaC
     if (!valor || !/[1-9]/.test(estado.saldoFinal)) return { titulo: "", lineas: [] };
     return {
       titulo: "El saldo pendiente equivale a",
-      lineas: [{ texto: `En pesos, 1 ${estado.cuenta.moneda_codigo} = $${formatearMonto(valor)}`, monto: multiplicarDecimales(estado.saldoFinal, valor, 0), prefijo: "$", total: true }],
+      lineas: [{ texto: `En pesos, 1 ${estado.cuenta.moneda_codigo} = $${formatearMonto(valor, "COP")}`, monto: multiplicarDecimales(estado.saldoFinal, valor, 0), prefijo: "$", total: true }],
     };
   }
   // En pesos no va cuadro: el reporte termina en el saldo pendiente (el resumen "Por moneda y tasa" se quitó a pedido)
@@ -102,7 +102,7 @@ export function generarImagenReporte(estado: EstadoCuenta, simbolo: string, titu
   c.fillRect(0, 0, lienzo.width, lienzo.height);
   c.textBaseline = "middle";
 
-  const dinero = (v: string) => (v.startsWith("-") ? `- ${simbolo}${formatearMonto(v.slice(1))}` : `${simbolo}${formatearMonto(v)}`);
+  const dinero = (v: string) => (v.startsWith("-") ? `- ${simbolo}${formatearMonto(v.slice(1), simbolo)}` : `${simbolo}${formatearMonto(v, simbolo)}`);
   function texto(valor: string, columna: keyof typeof COL, y: number, color: string, negrita = false, anchoMax?: number) {
     const [x, alineacion] = COL[columna];
     c.font = `${negrita ? "700" : "400"} 22px ${FUENTE}`;
@@ -207,7 +207,7 @@ export function generarImagenReporte(estado: EstadoCuenta, simbolo: string, titu
       c.font = `${l.total ? "700" : "400"} 24px ${FUENTE}`;
       c.fillStyle = colorMonto(l.monto);
       c.textAlign = "right";
-      const cifra = l.monto.startsWith("-") ? `- ${l.prefijo}${formatearMonto(l.monto.slice(1))}` : `${l.prefijo}${formatearMonto(l.monto)}`;
+      const cifra = l.monto.startsWith("-") ? `- ${l.prefijo}${formatearMonto(l.monto.slice(1), l.prefijo)}` : `${l.prefijo}${formatearMonto(l.monto, l.prefijo)}`;
       c.fillText(l.total ? `Total COP: ${cifra}` : `= ${cifra}`, ANCHO - MARGEN - 18, medio);
     });
   }

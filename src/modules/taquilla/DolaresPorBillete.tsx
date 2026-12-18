@@ -23,7 +23,7 @@ const NOMBRE: Record<Entrega, string> = { COP: "Pesos", USD: "Dólares", EUR: "E
 const CLAVE_PRECIOS = "tq-precios-por-billete";
 
 function dinero(monto: string, codigo: Entrega) {
-  const numero = formatearMonto(monto);
+  const numero = formatearMonto(monto, codigo);
   return codigo === "COP" ? `$${numero}` : `${numero} ${codigo}`;
 }
 

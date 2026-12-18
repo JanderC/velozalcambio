@@ -92,7 +92,7 @@ export function LineaRapida({ cuenta, saldo, onHecho }: { cuenta: CuentaCorrient
   const signo = leDebo ? (baja ? "" : "-") : baja ? "-" : "";
   const montoCuenta = valido ? `${signo}${resultado}` : null;
   const queda = montoCuenta ? sumarDecimales(saldo, montoCuenta) : null;
-  const dineroEn = (v: string, codigo: string) => (codigo === "COP" ? `$${formatearMonto(v)}` : `${formatearMonto(v)} ${codigo}`);
+  const dineroEn = (v: string, codigo: string) => (codigo === "COP" ? `$${formatearMonto(v, "COP")}` : `${formatearMonto(v)} ${codigo}`);
   const dinero = (v: string) => dineroEn(v, cuenta.moneda_codigo);
   const laCaja = cajas.find((c) => String(c.id) === caja) ?? null;
   const monedaDio = monedas.find((m) => m.codigo === dio) ?? null;

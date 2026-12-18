@@ -21,7 +21,7 @@ function conPuntos(escrito: string) {
 }
 const dinero = (monto: string | number, codigo: string) => {
   const n = formatearMonto(Number(monto).toFixed(2));
-  return codigo === "COP" ? `$${formatearMonto(String(Math.round(Number(monto))))}` : codigo === "VES" ? `Bs. ${n}` : `${n} ${codigo}`;
+  return codigo === "COP" ? `$${formatearMonto(String(Math.round(Number(monto))), "COP")}` : codigo === "VES" ? `Bs. ${n}` : `${n} ${codigo}`;
 };
 
 /**

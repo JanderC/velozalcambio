@@ -243,10 +243,10 @@ export function NuevaTransaccionPage() {
 
   // Qué entrega y qué recibe el cliente, tal como lo devolvió el backend.
   const entregaCliente = calculoVigente
-    ? clienteTraePesos ? `$${formatearMonto(calculoVigente.montoLocal)} COP` : `${formatearMonto(calculoVigente.cantidadExtranjera)} ${divisa}`
+    ? clienteTraePesos ? `$${formatearMonto(calculoVigente.montoLocal, "COP")} COP` : `${formatearMonto(calculoVigente.cantidadExtranjera)} ${divisa}`
     : null;
   const recibeCliente = calculoVigente
-    ? clienteTraePesos ? `${formatearMonto(calculoVigente.cantidadExtranjera)} ${divisa}` : `$${formatearMonto(calculoVigente.montoLocal)} COP`
+    ? clienteTraePesos ? `${formatearMonto(calculoVigente.cantidadExtranjera)} ${divisa}` : `$${formatearMonto(calculoVigente.montoLocal, "COP")} COP`
     : null;
 
   return (
@@ -377,7 +377,7 @@ export function NuevaTransaccionPage() {
                       />
                       {esDecimalValido(monto) && (
                         <span className="nt-campo-lectura">
-                          Se registra como: <strong>{montoEnPesos ? `$${formatearMonto(monto)} COP` : `${formatearMonto(monto)} ${divisa}`}</strong>
+                          Se registra como: <strong>{montoEnPesos ? `$${formatearMonto(monto, "COP")} COP` : `${formatearMonto(monto)} ${divisa}`}</strong>
                         </span>
                       )}
                       <span className="nt-campo-ayuda">
@@ -596,7 +596,7 @@ function FilaResumen({ label, valor, vacio = "sin elegir" }: { label: string; va
 }
 
 function ResumenCalculo({ calculo, divisa, clienteTraePesos }: { calculo: CalculoCambio; divisa: string; clienteTraePesos: boolean }) {
-  const pesos = `$${formatearMonto(calculo.montoLocal)} COP`;
+  const pesos = `$${formatearMonto(calculo.montoLocal, "COP")} COP`;
   const extranjera = `${formatearMonto(calculo.cantidadExtranjera)} ${divisa}`;
   return (
     <div className="nt-calculo nt-calculo-exito">

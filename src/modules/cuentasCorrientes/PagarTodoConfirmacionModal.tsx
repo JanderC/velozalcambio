@@ -38,7 +38,7 @@ export function PagarTodoConfirmacionModal({
   onCerrar: () => void;
 }) {
   const moneda = cuenta.moneda_codigo;
-  const dinero = (v: string) => (moneda === "COP" ? `$${formatearMonto(v)}` : moneda === "VES" ? `Bs. ${formatearMonto(v)}` : `${formatearMonto(v)} ${moneda}`);
+  const dinero = (v: string) => (moneda === "COP" ? `$${formatearMonto(v, "COP")}` : moneda === "VES" ? `Bs. ${formatearMonto(v)}` : `${formatearMonto(v)} ${moneda}`);
   const [metodo, setMetodo] = useState(meDebe ? "Efectivo" : "Otro");
   const [otro, setOtro] = useState("");
   const [monto, setMonto] = useState(formatearMonto(saldo));

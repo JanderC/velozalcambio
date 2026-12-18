@@ -38,7 +38,7 @@ const decimalesDe = (codigo: string) => (codigo === "COP" ? 0 : 2);
 type Formula = "tasa" | "dividir" | "comision";
 
 function dinero(monto: string, codigo: string | null) {
-  const numero = formatearMonto(monto.replace(/^-/, ""));
+  const numero = formatearMonto(monto.replace(/^-/, ""), codigo);
   return codigo === "COP" ? `$${numero}` : codigo === "VES" ? `Bs. ${numero}` : codigo ? `${numero} ${codigo}` : numero;
 }
 

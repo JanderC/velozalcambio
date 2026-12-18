@@ -144,7 +144,7 @@ export function EditarMovimientoModal({
                   <output className={`cc-resultado ${resta ? "cc-neg" : ""}`}>
                     {resta ? "- " : ""}
                     {simbolo}
-                    {monto ? formatearMonto(monto) : "—"}
+                    {monto ? formatearMonto(monto, simbolo) : "—"}
                   </output>
                 ) : (
                   <input value={montoDirecto} onChange={(e) => setMontoDirecto(e.target.value)} inputMode="decimal" autoComplete="off" />
@@ -155,7 +155,7 @@ export function EditarMovimientoModal({
               {!conTasaSimple
                 ? "Este movimiento se cargó con comisión: se corrigen la cantidad y el monto a mano (el % no se recalcula)."
                 : calcula
-                  ? `${formatearMonto(nCantidad!)} × ${formatearMonto(nTasa!)}${porcentaje ? "%" : ""} = ${simbolo}${monto ? formatearMonto(monto) : ""}. Para escribir el monto a mano, dejá ${porcentaje ? "el %" : "la tasa"} vacío.`
+                  ? `${formatearMonto(nCantidad!)} × ${formatearMonto(nTasa!)}${porcentaje ? "%" : ""} = ${simbolo}${monto ? formatearMonto(monto, simbolo) : ""}. Para escribir el monto a mano, dejá ${porcentaje ? "el %" : "la tasa"} vacío.`
                   : "Con cantidad y tasa, el monto se calcula solo; sin tasa, se escribe el monto."}
             </small>
           </>

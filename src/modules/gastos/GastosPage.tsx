@@ -30,7 +30,7 @@ function moverMes(p: string, n: number) {
 }
 const nombreMes = (p: string) => new Date(`${p}-15T12:00:00Z`).toLocaleDateString("es-CO", { month: "long", year: "numeric" });
 const fechaCorta = (f: string | null) => (f ? new Date(`${f.slice(0, 10)}T12:00:00Z`).toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" }) : "");
-const pesos = (v: string) => `$${formatearMonto(v)}`;
+const pesos = (v: string) => `$${formatearMonto(v, "COP")}`;
 const dolares = (v: string) => `US$${formatearMonto(v)}`;
 const hay = (v: string) => /[1-9]/.test(v);
 const sumar = (gs: Gasto[], campo: "monto_cop" | "monto_usd") => gs.reduce((s, g) => sumarDecimales(s, g[campo]), "0");

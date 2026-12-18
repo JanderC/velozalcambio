@@ -16,7 +16,7 @@ function diasAtras(n: number) {
 const fechaHora = (f: string) => new Date(f).toLocaleString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", hour: "numeric", minute: "2-digit" });
 function dinero(monto: string, codigo: string | null) {
   const negativo = monto.startsWith("-");
-  const numero = formatearMonto(negativo ? monto.slice(1) : monto);
+  const numero = formatearMonto(negativo ? monto.slice(1) : monto, codigo);
   const texto = codigo === "COP" ? `$${numero}` : codigo === "VES" ? `Bs. ${numero}` : codigo ? `${numero} ${codigo}` : numero;
   return negativo ? `- ${texto}` : texto;
 }

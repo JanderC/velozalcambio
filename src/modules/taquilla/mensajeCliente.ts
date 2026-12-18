@@ -37,7 +37,7 @@ export function mensajeParaCliente(d: { nombre: string | null; que: "entregada" 
 
 /** El monto como se escribe en el mensaje: pesos «310.000 COP», divisa «$100», bolívares «1.500 VES». */
 export function montoParaMensaje(monto: string, codigo: string) {
-  const numero = formatearMonto(monto.replace(/^-/, ""));
+  const numero = formatearMonto(monto.replace(/^-/, ""), codigo);
   if (codigo === "USD" || codigo === "USDT") return `$${numero}`;
   if (codigo === "EUR") return `€${numero}`;
   return `${numero} ${codigo}`;

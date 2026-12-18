@@ -11,7 +11,7 @@ const MONEDAS: { codigo: CodigoTaquilla; nombre: string }[] = [
   { codigo: "USD", nombre: "Dólares" },
   { codigo: "EUR", nombre: "Euros" },
 ];
-const dinero = (v: string, codigo: string) => (codigo === "COP" ? `$${formatearMonto(v)}` : `${formatearMonto(v)} ${codigo}`);
+const dinero = (v: string, codigo: string) => (codigo === "COP" ? `$${formatearMonto(v, "COP")}` : `${formatearMonto(v)} ${codigo}`);
 
 /**
  * Deudas y préstamos desde la taquilla (Cuentas por Cobrar): el cliente vino a pagar lo que debe (el efectivo entra a

@@ -252,7 +252,7 @@ export function mensajePesos(d: {
     `Estimado(a) ${d.nombre}:`,
     `Fecha: ${fecha}`,
     ...(d.refs && d.refs !== "—" ? [`${d.refs.includes("/") ? "Refs" : "Ref"}: ${d.refs}`] : []),
-    `Total recibido: $${formatearMonto(d.pesos)}`,
+    `Total recibido: $${formatearMonto(d.pesos, "COP")}`,
     ...(d.tasa ? [`Tasa: ${d.tasa}`] : []),
     ...(d.recibe ? [`Recibe: ${d.recibe}`] : []),
     ...(d.beneficiario?.trim() ? [`Beneficiario: ${taparCuentas(d.beneficiario.trim())}`] : []),

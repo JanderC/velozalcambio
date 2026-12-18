@@ -150,7 +150,7 @@ export function RegistrarOperacionForm({
   const monedaPagoId = tipo === "COMPRA_DIVISA" ? monedaLocalId : monedaExtranjeraId;
   const monedaPagoCodigo = monedas.find((m) => m.id === monedaPagoId)?.codigo;
 
-  const pesos = (v: string) => `$${formatearMonto(v)} COP`;
+  const pesos = (v: string) => `$${formatearMonto(v, "COP")} COP`;
   const extranjera = (v: string, d: string) => `${formatearMonto(v)} ${d}`;
 
   return (

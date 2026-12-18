@@ -7,7 +7,7 @@ import { buscarCapturasParecidas, getUrlComprobante, getUrlComprobanteTransferen
 import { formatearMonto } from "../../utils/montos";
 
 const dinero = (valor: string, moneda: string) => {
-  const numero = formatearMonto(valor.replace(/^-/, ""));
+  const numero = formatearMonto(valor.replace(/^-/, ""), moneda);
   return moneda === "COP" ? `$${numero}` : `${numero} ${moneda}`;
 };
 const cuando = (fecha: string) => new Date(fecha).toLocaleString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });

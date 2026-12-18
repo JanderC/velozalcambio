@@ -16,7 +16,9 @@ export function esDecimalValido(texto: string): boolean {
 }
 
 // "1234567.5000" -> "1.234.567,5" (miles con punto, decimales con coma, sin ceros de relleno).
-export function formatearMonto(valor: string): string {
+// Pesos (moneda "COP" o símbolo "$"): sin decimales, redondeado. Bolívares, dólares y demás: con sus decimales.
+export function formatearMonto(valor: string, moneda?: string | null): string {
+  if (moneda === "COP" || moneda === "$") valor = redondearEntero(valor);
   const [entero = "0", decimal = ""] = valor.trim().split(".");
   const negativo = entero.startsWith("-");
   const digitos = (negativo ? entero.slice(1) : entero).replace(/^0+(?=\d)/, "");
@@ -133,4 +135,15 @@ export function sumarDecimales(a: string, b: string): string {
   const entero = escala ? texto.slice(0, -escala) : texto;
   const dec = escala ? texto.slice(-escala).replace(/0+$/, "") : "";
   return (negativo ? "-" : "") + entero + (dec ? `.${dec}` : "");
+}
+
+// "292660.5" -> "292661", "-10.4" -> "-10" (redondeo al entero más cercano, sin pasar por number)
+export function redondearEntero(valor: string): string {
+  const v = valor.trim();
+  const negativo = v.startsWith("-");
+  const [e = "0", d = ""] = (negativo ? v.slice(1) : v).split(".");
+  if (!/^\d*$/.test(e) || !/^\d*$/.test(d)) return valor;
+  let n = BigInt(e || "0");
+  if (d && Number(d[0]) >= 5) n += 1n;
+  return (negativo && n !== 0n ? "-" : "") + n.toString();
 }

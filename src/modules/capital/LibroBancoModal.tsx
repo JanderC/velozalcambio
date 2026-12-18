@@ -7,7 +7,7 @@ import { formatearMonto } from "../../utils/montos";
 
 const dinero = (monto: string | number, codigo: string) => {
   const n = formatearMonto(Number(monto).toFixed(2));
-  return codigo === "COP" ? `$${formatearMonto(String(Math.round(Number(monto))))}` : codigo === "VES" ? `Bs. ${n}` : `${n} ${codigo}`;
+  return codigo === "COP" ? `$${formatearMonto(String(Math.round(Number(monto))), "COP")}` : codigo === "VES" ? `Bs. ${n}` : `${n} ${codigo}`;
 };
 const diaCorto = (iso: string) => {
   const [a, m, d] = String(iso).slice(0, 10).split("-");

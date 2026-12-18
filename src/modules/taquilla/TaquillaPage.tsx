@@ -42,7 +42,7 @@ const NOMBRE_MONEDA: Record<string, string> = { COP: "Pesos", USD: "Dólares", E
 
 function dinero(monto: string, codigo: string) {
   const negativo = monto.startsWith("-");
-  const numero = formatearMonto(negativo ? monto.slice(1) : monto);
+  const numero = formatearMonto(negativo ? monto.slice(1) : monto, codigo);
   const texto = codigo === "COP" ? `$${numero}` : `${numero} ${codigo}`;
   return negativo ? `- ${texto}` : texto;
 }
