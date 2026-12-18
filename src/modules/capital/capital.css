@@ -400,3 +400,7 @@ td .cap-menu { margin-left: 6px; }
 /* Cierre general: números centrados */
 .cap-cierre-cf .num, .cap-cierre-cf th.num { text-align: center; }
 .cap-cierre-cf td.num input { text-align: center; }
+
+/* Bancolombia y Nequi: números centrados */
+.cap-bancos-cop .num, .cap-bancos-cop th.num { text-align: center; }
+.cap-bancos-cop td.num input { text-align: center; }
