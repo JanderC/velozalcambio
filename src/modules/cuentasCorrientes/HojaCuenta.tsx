@@ -2013,7 +2013,7 @@ function FilaNueva({
         if (l.total) {
           // En la moneda de la cuenta es el monto directo; en otra, es la cantidad y se aplica la tasa.
           // El cliente que trabaja con comisión siempre va por la cantidad: a lo enviado se le aplica su %.
-          if ((!l.moneda || l.moneda === cuenta.moneda_codigo) && !clienteConComision) {
+          if (((!l.moneda || l.moneda === cuenta.moneda_codigo) && !clienteConComision) || /^\s*bancolombia\s*$/i.test(referencia)) {
             setTasa("");
             setEsPorcentaje(false);
             setEnCobro(false);
@@ -2377,7 +2377,15 @@ function FilaNueva({
     salirDeAbono();
     setMonedaMov(a.codigo);
     alCambiarReferencia(a.referencia(!resta));
-    if (a.egreso) setResta(false);
+    // Bancolombia: egreso sin tasa ni comisión; el monto va directo (a mano o de la captura)
+    if (a.egreso) {
+      setResta(false);
+      setTasa("");
+      setEsPorcentaje(false);
+      setEnCobro(false);
+      if (!montoDirecto.trim() && cantidad.trim()) setMontoDirecto(cantidad);
+      setCantidad("");
+    }
     // la descripción puesta por otro atajo (ej. "Zelle") se cambia; la escrita a mano se respeta
     const puestaPorAtajo = ATAJOS_MONEDA.some((x) => x.descripcion && x.descripcion === persona.trim());
     if (!persona.trim() || puestaPorAtajo) setPersona(a.descripcion ?? "");
