@@ -165,12 +165,14 @@ function monedaDeReferencia(texto: string): string | null {
   return null;
 }
 // Botones rápidos de "Moneda de este movimiento": eligen la moneda y escriben la referencia de una vez
-const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolean) => string; descripcion?: string }[] = [
+const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolean) => string; descripcion?: string; egreso?: boolean }[] = [
   { codigo: "VES", texto: "Bolívares", referencia: (v) => `${v ? "Venta" : "Compra"} de Bs` },
   { codigo: "USD", texto: "Zelle", referencia: (v) => `${v ? "Venta" : "Compra"} Zelle`, descripcion: "Zelle" },
   { codigo: "USDT", texto: "USDT", referencia: (v) => `${v ? "Venta" : "Compra"} de USDT` },
   { codigo: "USD", texto: "Dólares", referencia: (v) => `${v ? "Venta" : "Compra"} de dólares` },
   { codigo: "COP", texto: "Pesos", referencia: (v) => `${v ? "Venta" : "Compra"} de pesos` },
+  // Bancolombia: pesos que salen por Bancolombia, va como egreso
+  { codigo: "COP", texto: "Bancolombia", referencia: () => "Bancolombia", egreso: true },
 ];
 const NOMBRE_MONEDA: Record<string, string> = { VES: "bolívares", USD: "dólares", USDT: "USDT", EUR: "euros", COP: "pesos" };
 // la referencia que pone el botón Abono: "Abono" o "Abono en dólares" (se cambia sola al elegir otra moneda)
@@ -2375,6 +2377,7 @@ function FilaNueva({
     salirDeAbono();
     setMonedaMov(a.codigo);
     alCambiarReferencia(a.referencia(!resta));
+    if (a.egreso) setResta(false);
     // la descripción puesta por otro atajo (ej. "Zelle") se cambia; la escrita a mano se respeta
     const puestaPorAtajo = ATAJOS_MONEDA.some((x) => x.descripcion && x.descripcion === persona.trim());
     if (!persona.trim() || puestaPorAtajo) setPersona(a.descripcion ?? "");
@@ -3561,7 +3564,7 @@ function FilaNueva({
               <button
                 key={a.texto}
                 type="button"
-                className={!modoAbono && monedaMov === a.codigo && monedaDeReferencia(referencia) === a.codigo && (a.descripcion ? /zelle/i.test(referencia) : !/zelle/i.test(referencia)) ? "activo" : ""}
+                className={!modoAbono && monedaMov === a.codigo && monedaDeReferencia(referencia) === a.codigo && (a.descripcion ? /zelle/i.test(referencia) : !/zelle/i.test(referencia)) && (a.texto === "Bancolombia") === /bancolombia/i.test(referencia) ? "activo" : ""}
                 onClick={() => usarAtajoMoneda(a)}
                 title={`Moneda ${a.codigo} y referencia "${a.referencia(!resta)}"`}
               >
