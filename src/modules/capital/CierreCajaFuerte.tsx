@@ -3,7 +3,8 @@ import { formatearMonto, leerNumero } from "../../utils/montos";
 import { conPuntos } from "./CuadroBancos";
 
 /*
- * El cierre de la Caja Fuerte: todo se escribe a mano (el USDT también, en sus filas). Lo que el sistema sabe sale al lado como
+ * El cierre general (Capital de giros): pesos de todas las cuentas, bolívares, dólares en efectivo, Zelle, euros, USDT…, cada
+ * uno con su tasa escrita a mano, y todo llevado a pesos. No se enlaza con ninguna cuenta: todo se escribe a mano (el USDT también, en sus filas). Lo que el sistema sabe sale al lado como
  * sugerencia ("sistema: $…"), y con tocarlo se copia en la casilla; pero lo que cuenta es lo que se escribe.
  */
 
@@ -19,8 +20,13 @@ export interface CierreManual {
   eur: string;
   tasaEur: string;
   porCobrar: string;
+  ves: string; // bolívares de todas las cuentas
+  tasaVes: string; // pesos por bolívar
+  zelle: string;
+  tasaZelle: string;
+  // de los cierres viejos (ya no se muestran)
   bancolombia: string;
-  bolivares: string; // ya en pesos
+  bolivares: string;
   pagarFuera: string;
   cobrarFuera: string;
   usdt: FilaCierre[];
@@ -34,6 +40,10 @@ export const CIERRE_INICIAL: CierreManual = {
   eur: "",
   tasaEur: "",
   porCobrar: "",
+  ves: "",
+  tasaVes: "",
+  zelle: "",
+  tasaZelle: "",
   bancolombia: "",
   bolivares: "",
   pagarFuera: "",
@@ -51,36 +61,33 @@ const conDecimales = (n: number) => `${n < 0 ? "−" : ""}${formatearMonto(Math.
 // un número del sistema escrito como se escribe a mano (para copiarlo en la casilla)
 const comoEscrito = (n: number, decimales: boolean) => conPuntos(decimales ? n.toFixed(2).replace(".", ",") : String(Math.round(n)));
 
-type Clave = "cop" | "usd" | "eur" | "porCobrar" | "bancolombia" | "bolivares" | "pagarFuera" | "cobrarFuera";
+type Clave = "cop" | "ves" | "usd" | "zelle" | "eur" | "porCobrar";
+type ClaveTasa = "tasaVes" | "tasaUsd" | "tasaZelle" | "tasaEur";
 export interface Sugerencias {
   cop: number;
+  ves: number;
   usd: number;
+  zelle: number;
   eur: number;
   porCobrar: number;
-  bancolombia: number;
-  bolivares: number;
-  pagarFuera: number;
-  cobrarFuera: number;
 }
 
-/** Las casillas fijas del cierre, en el orden en que se cuentan. */
-const FIJAS: { clave: Clave; nombre: string; moneda: "COP" | "USD" | "EUR"; resta?: boolean }[] = [
-  { clave: "cop", nombre: "Saldo en pesos", moneda: "COP" },
-  { clave: "usd", nombre: "Saldo en dólares", moneda: "USD" },
-  { clave: "eur", nombre: "Saldo en euros", moneda: "EUR" },
+/** Las casillas fijas del cierre, en el orden en que se cuentan; las que no son pesos llevan su tasa a mano. */
+const FIJAS: { clave: Clave; nombre: string; moneda: "COP" | "VES" | "USD" | "EUR"; campoTasa?: ClaveTasa; resta?: boolean }[] = [
+  { clave: "cop", nombre: "Pesos (todas las cuentas)", moneda: "COP" },
+  { clave: "ves", nombre: "Bolívares (todas las cuentas)", moneda: "VES", campoTasa: "tasaVes" },
+  { clave: "usd", nombre: "Dólares en efectivo", moneda: "USD", campoTasa: "tasaUsd" },
+  { clave: "zelle", nombre: "Zelle", moneda: "USD", campoTasa: "tasaZelle" },
+  { clave: "eur", nombre: "Euros", moneda: "EUR", campoTasa: "tasaEur" },
   { clave: "porCobrar", nombre: "Por cobrar", moneda: "COP" },
-  { clave: "bancolombia", nombre: "Bancolombia (total)", moneda: "COP" },
-  { clave: "bolivares", nombre: "Bolívares (total en pesos)", moneda: "COP" },
-  { clave: "pagarFuera", nombre: "Por pagar fuera del sistema", moneda: "COP", resta: true },
-  { clave: "cobrarFuera", nombre: "Por cobrar fuera del sistema", moneda: "COP" },
 ];
 
 /** Cada renglón del cierre en pesos (el total y lo que se guarda con el cuadre salen de acá). */
-export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: number) {
-  const tasaDe = (clave: Clave) => (clave === "usd" ? num(c.tasaUsd) || tasaDolar : clave === "eur" ? num(c.tasaEur) || tasaEuro : 1);
+export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: number, tasaBs = 0) {
+  const porDefecto: Record<ClaveTasa, number> = { tasaVes: tasaBs, tasaUsd: tasaDolar, tasaZelle: tasaDolar, tasaEur: tasaEuro };
   const fijas = FIJAS.map((f) => {
     const cantidad = num(c[f.clave]);
-    const tasa = tasaDe(f.clave);
+    const tasa = f.campoTasa ? num(c[f.campoTasa]) || porDefecto[f.campoTasa] : 1;
     return { ...f, cantidad, tasa, pesos: cantidad * tasa * (f.resta ? -1 : 1) };
   });
   const usdt = c.usdt.map((f) => ({ cantidad: num(f.cantidad), tasa: num(f.tasa) || tasaDolar })).map((f) => ({ ...f, pesos: f.cantidad * f.tasa }));
@@ -89,13 +96,14 @@ export function cuentasDelCierre(c: CierreManual, tasaDolar: number, tasaEuro: n
   return { fijas, usdt, otras, total };
 }
 
-/** Cierre de la Caja Fuerte: saldo en pesos, dólares y euros, por cobrar, bancos, bolívares, USDT y otras, todo a mano. */
+/** Cierre general: pesos, bolívares, dólares en efectivo, Zelle, euros, por cobrar, USDT y otras, todo a mano y llevado a pesos. */
 export function CierreCajaFuerte({
   valor,
   onCambio,
   soloLectura,
   tasaDolar,
   tasaEuro,
+  tasaBs = 0,
   sugerencias,
 }: {
   valor: CierreManual;
@@ -103,16 +111,17 @@ export function CierreCajaFuerte({
   soloLectura: boolean;
   tasaDolar: number;
   tasaEuro: number;
+  tasaBs?: number;
   sugerencias: Sugerencias | null;
 }) {
-  const c = cuentasDelCierre(valor, tasaDolar, tasaEuro);
+  const c = cuentasDelCierre(valor, tasaDolar, tasaEuro, tasaBs);
   const poner = (cambio: Partial<CierreManual>) => onCambio({ ...valor, ...cambio });
   const cambiarFila = (lista: "usdt" | "otras", i: number, cambio: Partial<FilaCierre>) => poner({ [lista]: valor[lista].map((f, j) => (j === i ? { ...f, ...cambio } : f)) });
   const quitarFila = (lista: "usdt" | "otras", i: number) => {
     const nueva = valor[lista].filter((_, j) => j !== i);
     poner({ [lista]: nueva.length ? nueva : [filaCierre()] });
   };
-  const simbolo = (m: "COP" | "USD" | "EUR") => (m === "EUR" ? "€" : "$");
+  const simbolo = (m: "COP" | "VES" | "USD" | "EUR") => (m === "EUR" ? "€" : m === "VES" ? "Bs " : "$");
 
   const filaLibre = (lista: "usdt" | "otras", f: FilaCierre, i: number) => {
     const calc = (lista === "usdt" ? c.usdt : c.otras)[i]!;
@@ -154,7 +163,7 @@ export function CierreCajaFuerte({
 
   return (
     <section className="cap-bloque oscuro ancho cap-cierre-cf">
-      <h2>Cierre Caja Fuerte</h2>
+      <h2>Cierre general</h2>
       <div className="cap-tabla">
         <table>
           <thead>
@@ -169,7 +178,6 @@ export function CierreCajaFuerte({
           <tbody>
             {c.fijas.map((f) => {
               const sug = sugerencias?.[f.clave];
-              const conTasa = f.clave === "usd" || f.clave === "eur";
               return (
                 <tr key={f.clave} className={f.resta ? "cap-cierre-resta" : ""}>
                   <td>
@@ -186,10 +194,10 @@ export function CierreCajaFuerte({
                     <input value={valor[f.clave]} onChange={(e) => poner({ [f.clave]: conPuntos(e.target.value) })} inputMode="decimal" placeholder={`${simbolo(f.moneda)} 0`} disabled={soloLectura} aria-label={f.nombre} />
                   </td>
                   <td className="num">
-                    {conTasa ? (
+                    {f.campoTasa ? (
                       <input
-                        value={f.clave === "usd" ? valor.tasaUsd : valor.tasaEur}
-                        onChange={(e) => poner(f.clave === "usd" ? { tasaUsd: conPuntos(e.target.value) } : { tasaEur: conPuntos(e.target.value) })}
+                        value={valor[f.campoTasa]}
+                        onChange={(e) => poner({ [f.campoTasa!]: conPuntos(e.target.value) })}
                         inputMode="decimal"
                         placeholder={f.tasa ? formatearMonto(String(f.tasa)) : "tasa"}
                         disabled={soloLectura}
@@ -227,7 +235,7 @@ export function CierreCajaFuerte({
           </tbody>
           <tfoot>
             <tr className="cap-fila-oscura">
-              <td>Total cierre</td>
+              <td>Capital total (en pesos)</td>
               <td className="num">{tasaDolar ? `US$${conDecimales(c.total / tasaDolar)}` : ""}</td>
               <td />
               <td className="num">{pesos(c.total)}</td>

@@ -376,17 +376,16 @@ export function CapitalPage() {
 
   const sugerencias = useMemo(() => {
     if (!t || !foto) return null;
-    const fuerte = foto.cajas.filter((c) => c.tipo === "FUERTE");
-    const deFuerte = (codigo: string) => fuerte.reduce((s, c) => s + Number(c.saldos.find((x) => x.codigo === codigo)?.monto ?? 0), 0);
+    // el total de cada moneda en todas las cuentas: cajas (efectivo) y bancos
+    const deCajas = (codigo: string) => foto.cajas.reduce((s, c) => s + Number(c.saldos.find((x) => x.codigo === codigo)?.monto ?? 0), 0);
+    const deBancos = (codigos: string[]) => (foto.bancos ?? []).flatMap((b) => b.saldos.filter((x) => codigos.includes(x.codigo)).map((x) => Number(x.monto))).reduce((s, v) => s + v, 0);
     return {
-      cop: deFuerte("COP"),
-      usd: deFuerte("USD"),
-      eur: deFuerte("EUR"),
+      cop: t.pesosCajas,
+      ves: t.bolivares,
+      usd: deCajas("USD"),
+      zelle: deBancos(["USD"]),
+      eur: deCajas("EUR") + deBancos(["EUR"]),
       porCobrar: t.porCobrar,
-      bancolombia: (foto.bancos ?? []).filter((b) => (b.moneda ?? "COP") === "COP").reduce((s, b) => s + Number(b.saldos.find((x) => x.codigo === "COP")?.monto ?? 0), 0),
-      bolivares: t.bolivaresCop,
-      pagarFuera: t.pagarFuera,
-      cobrarFuera: t.cobrarFuera,
     };
   }, [t, foto]);
 
@@ -426,7 +425,7 @@ export function CapitalPage() {
         nota: nota.trim() || undefined,
       });
       setNota("");
-      setAviso(`Cuadre guardado: cierre de Caja Fuerte ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
+      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
       setTimeout(() => setAviso(null), 7000);
       await cargar();
     } catch (e) {
@@ -599,13 +598,14 @@ export function CapitalPage() {
         <p className="cap-cargando">Cargando el capital…</p>
       ) : (
         <div className="cap-hoja">
-          {/* ---------- Cierre de la Caja Fuerte: todo a mano, con lo del sistema como sugerencia ---------- */}
+          {/* ---------- Cierre general: todo a mano, con lo del sistema como sugerencia ---------- */}
           <CierreCajaFuerte
             valor={manual.cierre}
             onCambio={(c) => cambiar("cierre", c)}
             soloLectura={soloLectura}
             tasaDolar={t.tasaDolar}
             tasaEuro={t.tasaEuro}
+            tasaBs={t.tasaBs}
             sugerencias={sugerencias}
           />
 
