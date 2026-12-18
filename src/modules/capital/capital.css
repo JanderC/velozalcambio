@@ -404,3 +404,8 @@ td .cap-menu { margin-left: 6px; }
 /* Bancolombia y Nequi: números centrados */
 .cap-bancos-cop .num, .cap-bancos-cop th.num { text-align: center; }
 .cap-bancos-cop td.num input { text-align: center; }
+
+/* Bancolombia y Nequi: la casilla del cierre centrada y las flechas con el menú en una sola línea */
+.cap-bancos-cop td.cap-banco-cierre input { display: block; margin: 0 auto; }
+.cap-bancos .cap-menu-celda { width: auto; white-space: nowrap; }
+.cap-bancos .cap-menu-celda .cap-mover, .cap-bancos .cap-menu-celda .cap-menu { vertical-align: middle; }
