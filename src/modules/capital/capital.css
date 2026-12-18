@@ -409,3 +409,6 @@ td .cap-menu { margin-left: 6px; }
 .cap-bancos-cop td.cap-banco-cierre input { display: block; margin: 0 auto; }
 .cap-bancos .cap-menu-celda { width: auto; white-space: nowrap; }
 .cap-bancos .cap-menu-celda .cap-mover, .cap-bancos .cap-menu-celda .cap-menu { vertical-align: middle; }
+
+/* Cierre general: flechas para subir y bajar filas */
+.cap-cierre-cf td.cap-quitar { white-space: nowrap; }

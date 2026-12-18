@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { formatearMonto, leerNumero } from "../../utils/montos";
 import { conPuntos } from "./CuadroBancos";
 
@@ -32,6 +32,7 @@ export interface CierreManual {
   cobrarFuera: string;
   usdt: FilaCierre[];
   otras: FilaCierre[];
+  orden?: string[]; // el orden de las filas fijas (se mueven con las flechas)
 }
 export const filaCierre = (nombre = ""): FilaCierre => ({ nombre, cantidad: "", tasa: "" });
 export const CIERRE_INICIAL: CierreManual = {
@@ -134,6 +135,37 @@ export function CierreCajaFuerte({
     poner({ [lista]: nueva.length ? nueva : [filaCierre()] });
   };
   const simbolo = (m: "COP" | "VES" | "USD" | "EUR") => (m === "EUR" ? "€" : m === "VES" ? "Bs " : "$");
+  // subir y bajar filas: las fijas en el orden guardado; las de USDT y las otras dentro de su lista
+  const posFija = (clave: string) => {
+    const i = (valor.orden ?? []).indexOf(clave);
+    return i === -1 ? 1000 + FIJAS.findIndex((x) => x.clave === clave) : i;
+  };
+  const fijasOrdenadas = [...c.fijas].sort((a, b) => posFija(a.clave) - posFija(b.clave));
+  const moverFija = (i: number, paso: -1 | 1) => {
+    const claves = fijasOrdenadas.map((x) => x.clave as string);
+    const j = i + paso;
+    if (j < 0 || j >= claves.length) return;
+    [claves[i], claves[j]] = [claves[j]!, claves[i]!];
+    poner({ orden: claves });
+  };
+  const moverLibre = (lista: "usdt" | "otras", i: number, paso: -1 | 1) => {
+    const filas = [...valor[lista]];
+    const j = i + paso;
+    if (j < 0 || j >= filas.length) return;
+    [filas[i], filas[j]] = [filas[j]!, filas[i]!];
+    poner({ [lista]: filas });
+  };
+  const flechas = (i: number, total: number, mover: (paso: -1 | 1) => void) =>
+    soloLectura ? null : (
+      <span className="cap-mover">
+        <button type="button" onClick={() => mover(-1)} disabled={i === 0} aria-label="Subir" title="Subir">
+          <ArrowUp size={13} />
+        </button>
+        <button type="button" onClick={() => mover(1)} disabled={i === total - 1} aria-label="Bajar" title="Bajar">
+          <ArrowDown size={13} />
+        </button>
+      </span>
+    );
 
   const filaLibre = (lista: "usdt" | "otras", f: FilaCierre, i: number) => {
     const calc = (lista === "usdt" ? c.usdt : c.otras)[i]!;
@@ -163,6 +195,7 @@ export function CierreCajaFuerte({
         </td>
         <td className="num cap-calculado">{calc.cantidad ? pesos(calc.pesos) : "—"}</td>
         <td className="cap-quitar">
+          {flechas(i, valor[lista].length, (p) => moverLibre(lista, i, p))}
           {!soloLectura && (
             <button type="button" onClick={() => quitarFila(lista, i)} aria-label="Quitar esta fila" title="Quitar">
               <X size={13} />
@@ -188,7 +221,7 @@ export function CierreCajaFuerte({
             </tr>
           </thead>
           <tbody>
-            {c.fijas.map((f) => {
+            {fijasOrdenadas.map((f, idx) => {
               const sug = sugerencias?.[f.clave];
               // Bolívares: sale de la tabla Bolívares de abajo (total y tasa), no se escribe acá
               // Pesos: sale de la tabla Bancolombia y Nequi de abajo
@@ -204,7 +237,7 @@ export function CierreCajaFuerte({
                       <span className="cap-tasa-fija">× 1</span>
                     </td>
                     <td className="num cap-calculado">{f.cantidad ? pesos(f.pesos) : "—"}</td>
-                    <td />
+                    <td className="cap-quitar">{flechas(idx, fijasOrdenadas.length, (p) => moverFija(idx, p))}</td>
                   </tr>
                 );
               if (f.clave === "ves" && bolivaresAnclados !== undefined)
@@ -219,7 +252,7 @@ export function CierreCajaFuerte({
                       <span className="cap-tasa-fija">{f.tasa ? `× ${formatearMonto(String(f.tasa))}` : "falta la tasa"}</span>
                     </td>
                     <td className="num cap-calculado">{f.cantidad ? pesos(f.pesos) : "—"}</td>
-                    <td />
+                    <td className="cap-quitar">{flechas(idx, fijasOrdenadas.length, (p) => moverFija(idx, p))}</td>
                   </tr>
                 );
               return (
@@ -252,7 +285,7 @@ export function CierreCajaFuerte({
                     )}
                   </td>
                   <td className="num cap-calculado">{f.cantidad ? pesos(f.pesos) : "—"}</td>
-                  <td />
+                  <td className="cap-quitar">{flechas(idx, fijasOrdenadas.length, (p) => moverFija(idx, p))}</td>
                 </tr>
               );
             })}
