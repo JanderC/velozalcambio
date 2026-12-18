@@ -102,6 +102,8 @@ export function CuadroBancos({
   bancos,
   soloLectura,
   tasaAPesos,
+  tasaEscrita,
+  onTasa,
   onAccion,
   onCrear,
   onCierre,
@@ -115,6 +117,8 @@ export function CuadroBancos({
   bancos: BancoDelSistema[];
   soloLectura: boolean;
   tasaAPesos?: number; // bolívares: pesos por bolívar, para el total en pesos
+  tasaEscrita?: string; // la tasa como se escribe (la misma de arriba, "Pesos por bolívar")
+  onTasa?: (v: string) => void;
   onAccion: (accion: AccionBanco, bancoId: number) => void;
   onCrear: () => void; // abre el formulario de la cuenta nueva
   onCierre: (valores: { bancoId: number; saldo: string }[]) => Promise<boolean>;
@@ -265,9 +269,15 @@ export function CuadroBancos({
             </tr>
             {moneda === "VES" && (
               <tr className="cap-fila-oscura">
-                <td>En pesos {tasaAPesos ? `(× ${formatearMonto(String(tasaAPesos))})` : "(falta la tasa)"}</td>
-                <td />
-                <td />
+                <td>En pesos {tasaAPesos ? `(Bs × ${formatearMonto(String(tasaAPesos))})` : "(escribí la tasa)"}</td>
+                <td colSpan={2} className="num">
+                  {onTasa && !soloLectura ? (
+                    <label className="cap-tasa-total">
+                      Tasa
+                      <input value={tasaEscrita ?? ""} onChange={(e) => onTasa(conPuntos(e.target.value))} inputMode="decimal" placeholder="3,30" aria-label="Pesos por bolívar" />
+                    </label>
+                  ) : null}
+                </td>
                 <td className="num">{pesos(total * (tasaAPesos ?? 0))}</td>
                 {!soloLectura && <td />}
                 {!soloLectura && <td />}

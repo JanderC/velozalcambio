@@ -759,6 +759,8 @@ export function CapitalPage() {
             bancos={(foto.bancos ?? []).filter((b) => b.moneda === "VES")}
             soloLectura={soloLectura}
             tasaAPesos={t.tasaBs}
+            tasaEscrita={manual.tasaBolivar}
+            onTasa={(v) => cambiar("tasaBolivar", v)}
             onAccion={abrirAccion}
             onCrear={() => setFicha({ moneda: "VES" })}
             onCierre={(valores) => registrarCierre("VES", valores)}
