@@ -109,6 +109,8 @@ const num = (texto: string | undefined) => {
 /** 1234567.4 -> "$1.234.567" · con decimales -> "1.234,56". */
 const pesos = (n: number) => `${n < 0 ? "−" : ""}$${formatearMonto(String(Math.round(Math.abs(n))))}`;
 const conDecimales = (n: number) => `${n < 0 ? "−" : ""}${formatearMonto(Math.abs(n).toFixed(2))}`;
+// los dólares en Capital van sin decimales
+const sinDecimales = (n: number) => `${n < 0 ? "−" : ""}${formatearMonto(String(Math.round(Math.abs(n))))}`;
 /** Lo que se va escribiendo, con los puntos de miles puestos solos y decimales con coma. */
 function conPuntos(escrito: string) {
   let t = escrito.replace(/[^\d.,-]/g, "");
@@ -444,7 +446,7 @@ export function CapitalPage() {
         nota: nota.trim() || undefined,
       });
       setNota("");
-      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs, t.bolivaresTabla, t.pesosTabla, efectivoCajas, sugerencias?.eur).total)} · capital ${pesos(t.capitalCop)} en pesos y ${conDecimales(t.capitalDivisa)} USD en divisas.`);
+      setAviso(`Cuadre guardado: cierre general ${pesos(cuentasDelCierre(manual.cierre, t.tasaDolar, t.tasaEuro, t.tasaBs, t.bolivaresTabla, t.pesosTabla, efectivoCajas, sugerencias?.eur).total)} · capital ${pesos(t.capitalCop)} en pesos y ${sinDecimales(t.capitalDivisa)} USD en divisas.`);
       setTimeout(() => setAviso(null), 7000);
       await cargar();
     } catch (e) {
@@ -834,11 +836,11 @@ export function CapitalPage() {
               <dl>
                 <div>
                   <dt>Total de dólares</dt>
-                  <dd>${conDecimales(t.usdEnCaja)}</dd>
+                  <dd>${sinDecimales(t.usdEnCaja)}</dd>
                 </div>
                 <div className="neg">
                   <dt>Dólares por pagar</dt>
-                  <dd>${conDecimales(-t.usdPorPagar)}</dd>
+                  <dd>${sinDecimales(-t.usdPorPagar)}</dd>
                 </div>
                 <div>
                   <dt>Divisas en caja (en pesos)</dt>
@@ -851,7 +853,7 @@ export function CapitalPage() {
               </dl>
               <div className="cap-capital divisa">
                 <span>Capital divisa</span>
-                <strong>${conDecimales(t.capitalDivisa)}</strong>
+                <strong>${sinDecimales(t.capitalDivisa)}</strong>
                 <span>Capital COP</span>
                 <strong>{pesos(t.capitalDivisaCop)}</strong>
               </div>
@@ -871,21 +873,21 @@ export function CapitalPage() {
                   <dl>
                     <div className={t.capitalCop < 0 ? "neg" : ""}>
                       <dt>Lo de pesos{t.capitalCop < 0 ? " (es deuda)" : ""}</dt>
-                      <dd>{verEn === "COP" ? pesos(t.capitalCop) : `$${conDecimales(t.capitalCop / t.tasaDolar)} USD`}</dd>
+                      <dd>{verEn === "COP" ? pesos(t.capitalCop) : `${sinDecimales(t.capitalCop / t.tasaDolar)} USD`}</dd>
                     </div>
                     <div className={t.capitalDivisa < 0 ? "neg" : ""}>
                       <dt>Lo de dólares{t.capitalDivisa < 0 ? " (es deuda)" : ""}</dt>
-                      <dd>{verEn === "COP" ? pesos(t.capitalDivisaCop) : `$${conDecimales(t.capitalDivisa)} USD`}</dd>
+                      <dd>{verEn === "COP" ? pesos(t.capitalDivisaCop) : `${sinDecimales(t.capitalDivisa)} USD`}</dd>
                     </div>
                   </dl>
                   <div className="cap-capital">
                     <span>Capital total</span>
                     <strong>
-                      {verEn === "COP" ? pesos(t.capitalCop + t.capitalDivisaCop) : `$${conDecimales(t.capitalCop / t.tasaDolar + t.capitalDivisa)}`}
+                      {verEn === "COP" ? pesos(t.capitalCop + t.capitalDivisaCop) : `$${sinDecimales(t.capitalCop / t.tasaDolar + t.capitalDivisa)}`}
                     </strong>
                     <span>{verEn === "COP" ? "En dólares" : "En pesos"}</span>
                     <strong className="cap-otra">
-                      {verEn === "COP" ? `$${conDecimales(t.capitalCop / t.tasaDolar + t.capitalDivisa)}` : pesos(t.capitalCop + t.capitalDivisaCop)}
+                      {verEn === "COP" ? `$${sinDecimales(t.capitalCop / t.tasaDolar + t.capitalDivisa)}` : pesos(t.capitalCop + t.capitalDivisaCop)}
                     </strong>
                   </div>
                   <small className="cap-total-nota">Con la tasa del dólar de arriba ({formatearMonto(String(t.tasaDolar))}): lo de pesos pasa a dólares dividiendo y lo de dólares a pesos multiplicando.</small>
@@ -935,7 +937,7 @@ export function CapitalPage() {
                       <td>{fechaHora(c.created_at)}</td>
                       <td>{c.usuario_nombre}</td>
                       <td className="num">{pesos(Number(c.capital_cop))}</td>
-                      <td className="num">${conDecimales(Number(c.capital_divisa))}</td>
+                      <td className="num">${sinDecimales(Number(c.capital_divisa))}</td>
                       <td className="num">{pesos(Number(c.capital_divisa_cop))}</td>
                       <td className="cap-nota">{c.nota ?? ""}</td>
                       <td>
@@ -1046,7 +1048,7 @@ function ListaSaldos({
                           </Link>
                           {c.desde && <FechaPendiente desde={c.desde} hasta={c.hasta ?? c.desde} cantidad={c.pendientes ?? 1} />}
                         </td>
-                        <td className="num">{c.codigo === "COP" ? pesos(c.saldo) : `${conDecimales(c.saldo)} ${c.codigo}`}</td>
+                        <td className="num">{c.codigo === "COP" ? pesos(c.saldo) : `${c.codigo === "USD" || c.codigo === "USDT" ? sinDecimales(c.saldo) : conDecimales(c.saldo)} ${c.codigo}`}</td>
                         <td className="num cap-calculado">
                           {pesos(enPesosDe(c))}
                           {/* lo que no ha venido a retirar: se le paga en taquilla (se llega ya buscándolo) */}
@@ -1118,7 +1120,7 @@ interface Totales {
   capitalDivisa: number;
   capitalDivisaCop: number;
 }
-const usd = (n: number) => `US$${conDecimales(n)}`;
+const usd = (n: number) => `US${sinDecimales(n)}`;
 const eur = (n: number) => `€${conDecimales(n)}`;
 
 /** Todo lo que hay junto, en cada moneda, y el capital (lo que hay más lo que me deben, menos lo que debo). */

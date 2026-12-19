@@ -62,6 +62,8 @@ const num = (texto: string | undefined) => {
 };
 const pesos = (n: number) => `${n < 0 ? "−" : ""}$${formatearMonto(String(Math.round(Math.abs(n))))}`;
 const conDecimales = (n: number) => `${n < 0 ? "−" : ""}${formatearMonto(Math.abs(n).toFixed(2))}`;
+// los dólares en Capital van sin decimales
+const sinDecimales = (n: number) => `${n < 0 ? "−" : ""}${formatearMonto(String(Math.round(Math.abs(n))))}`;
 // un número del sistema escrito como se escribe a mano (para copiarlo en la casilla)
 const comoEscrito = (n: number, decimales: boolean) => conPuntos(decimales ? n.toFixed(2).replace(".", ",") : String(Math.round(n)));
 
@@ -313,9 +315,9 @@ export function CierreCajaFuerte({
                     {f.nombre}
                     {f.resta && <small> (resta)</small>}
                     {!soloLectura && sug ? (
-                      <button type="button" className="cap-sugerido" onClick={() => poner({ [f.clave]: comoEscrito(sug, f.moneda !== "COP") })} title="Copiar lo que dice el sistema">
+                      <button type="button" className="cap-sugerido" onClick={() => poner({ [f.clave]: comoEscrito(sug, f.moneda === "VES" || f.moneda === "EUR") })} title="Copiar lo que dice el sistema">
                         sistema: {simbolo(f.moneda)}
-                        {f.moneda === "COP" ? formatearMonto(String(Math.round(sug))) : conDecimales(sug)}
+                        {f.moneda === "COP" ? formatearMonto(String(Math.round(sug))) : f.moneda === "USD" ? sinDecimales(sug) : conDecimales(sug)}
                       </button>
                     ) : null}
                   </td>
@@ -348,7 +350,7 @@ export function CierreCajaFuerte({
                   {e.nombre}
                   <small> · del sistema</small>
                 </td>
-                <td className="num">{e.moneda === "COP" ? pesos(e.cantidad) : `${e.moneda === "EUR" ? "€" : "US$"}${conDecimales(e.cantidad)}`}</td>
+                <td className="num">{e.moneda === "COP" ? pesos(e.cantidad) : e.moneda === "EUR" ? `€${conDecimales(e.cantidad)}` : `US${sinDecimales(e.cantidad)}`}</td>
                 <td className="num">
                   {e.moneda === "COP" ? (
                     <span className="cap-tasa-fija">× 1</span>
@@ -391,7 +393,7 @@ export function CierreCajaFuerte({
           <tfoot>
             <tr className="cap-fila-oscura">
               <td>Capital total (en pesos)</td>
-              <td className="num">{tasaDolar ? `US$${conDecimales(c.total / tasaDolar)}` : ""}</td>
+              <td className="num">{tasaDolar ? `US${sinDecimales(c.total / tasaDolar)}` : ""}</td>
               <td />
               <td className="num">{pesos(c.total)}</td>
               <td />
