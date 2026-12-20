@@ -353,8 +353,6 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   return (
     <div className="cc-page">
       <Header />
-      {/* Lo que más usan: la conversión, siempre de primero */}
-      {taquilla && <OperacionesTaquilla taquilla={taquilla} onCambio={setTaquilla} />}
       {/* lo que lleva hoy: los clientes que atendió */}
       <MiDiaHoy tipo="taquilla" />
       {/* Arriba de todo: el buscador */}
@@ -498,6 +496,9 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
           </details>
         )}
       </section>
+
+      {/* Lo que más usan: la conversión, justo debajo del buscador y la caja */}
+      {taquilla && <OperacionesTaquilla taquilla={taquilla} onCambio={setTaquilla} />}
 
       {/* Lo que entró o salió de esta caja desde otros módulos: suma o resta en la caja, pero no es de ventanilla */}
       {!!taquilla?.deOtrosModulos?.length && (
