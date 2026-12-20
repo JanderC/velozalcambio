@@ -1,3 +1,4 @@
+import { preguntarRepetido } from "../components/common/preguntarRepetido";
 import type { LibroDeCaja } from "./cajaFuerte.api";
 import { api, ApiError } from "./client";
 
@@ -238,7 +239,7 @@ export interface NuevaOperacionTaquilla {
 
 /**
  * operacionId: la que se acaba de crear, para guardarle la imagen del comprobante.
- * Si el servidor avisa que ya hay uno igual de hace unos minutos, no se guarda hasta que la persona escriba OTRO:
+ * Si el servidor avisa que ya hay uno igual de hace unos minutos, no se guarda hasta que la persona diga que es otro cliente:
  * casi siempre es el mismo, registrado otra vez porque la pantalla no recibió la respuesta.
  */
 export async function crearOperacionTaquilla(datos: NuevaOperacionTaquilla) {
@@ -247,10 +248,7 @@ export async function crearOperacionTaquilla(datos: NuevaOperacionTaquilla) {
     return await api.post<Taquilla & { operacionId: number }>(url, datos);
   } catch (e) {
     if (!(e instanceof ApiError) || e.codigo !== "POSIBLE_DOBLE") throw e;
-    const respuesta = window.prompt(
-      `⚠️ ${e.message}\n\nSi es el mismo, NO lo registres otra vez (cancelá).\n\nSi de verdad es OTRO movimiento distinto, escribí OTRO y aceptá:`
-    );
-    if (!/^OTR[OA]$/.test((respuesta ?? "").trim().toUpperCase())) throw new ApiError(409, `No se registró: ${e.message}`, [], "DOBLE_CANCELADO");
+    if (!(await preguntarRepetido(e.message))) throw new ApiError(409, `No se registró: ${e.message}`, [], "DOBLE_CANCELADO");
     return api.post<Taquilla & { operacionId: number }>(url, { ...datos, confirmarDoble: true });
   }
 }
