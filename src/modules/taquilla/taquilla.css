@@ -363,3 +363,18 @@
 .tq-confirmaciones .cc-lista { max-height: calc(100vh - 110px); }
 .tq-btn-confirmaciones { border-color: #e0a100; color: #8a6200; background: #fff8e6; }
 .tq-sello-confirmado { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin-top: 3px; padding: 2px 8px; border-radius: 999px; background: #e8f6ec; color: #1a7f37; font-size: 0.75rem; font-weight: 700; }
+
+/* Números más grandes en la conversión y en billetes por tipo */
+.tq-operacion-cuenta input,
+.tq-operacion-cuenta select,
+.tq-billetes input.num,
+.tq-billetes .num { font-size: 1.3rem; font-weight: 600; }
+.tq-operacion-total { font-size: 1.4rem; }
+.tq-operacion-cuenta input,
+.tq-operacion-cuenta select { min-height: 46px; }
+
+/* Paginación de 10 en 10 */
+.paginador { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 10px 0 4px; font-size: 0.9rem; color: #4b5563; }
+.paginador button { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid #d0d7e2; border-radius: 6px; background: #fff; color: var(--color-navy); cursor: pointer; }
+.paginador button:disabled { opacity: 0.4; cursor: default; }
+.paginador button:not(:disabled):hover { background: #eaf1f8; }

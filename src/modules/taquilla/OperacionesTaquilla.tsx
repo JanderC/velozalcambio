@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Camera, CheckCircle2, ChevronDown, ChevronUp, Image as IconoImagen, MessageCircle } from "lucide-react";
 import { Modal } from "../../components/common/Modal";
+import { Paginador, usePagina } from "../../components/common/Paginador";
 import { leerComprobante } from "../cuentasCorrientes/ocrComprobante";
 import { ApiError } from "../../api/client";
 import {
@@ -89,6 +90,7 @@ export function OperacionesTaquilla({ taquilla, onCambio }: { taquilla: Taquilla
   const [cedula, setCedula] = useState("");
   const [confirmada, setConfirmada] = useState(false);
   const [verMovimientos, setVerMovimientos] = useState(false);
+  const pagMov = usePagina(taquilla.operaciones);
   const [ocupado, setOcupado] = useState<number | "nueva" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // La imagen del comprobante: se carga o se pega (Ctrl+V), se lee para llenar el monto y se guarda con el movimiento
@@ -536,7 +538,7 @@ export function OperacionesTaquilla({ taquilla, onCambio }: { taquilla: Taquilla
       {verMovimientos && (
         <ul className="tq-movimientos">
           {taquilla.operaciones.length === 0 && <li className="cc-lista-aviso">Todavía no hay ingresos ni egresos en esta caja.</li>}
-          {taquilla.operaciones.map((o) => {
+          {pagMov.visibles.map((o) => {
             const wa = telefonoWhatsApp(o.cliente_telefono);
             // Al cliente se le envía la descripción que se escribió; si no hay, la cuenta del movimiento
             const mensaje = o.descripcion?.trim() || cuentaDe(o);
@@ -605,6 +607,7 @@ export function OperacionesTaquilla({ taquilla, onCambio }: { taquilla: Taquilla
           })}
         </ul>
       )}
+      {verMovimientos && <Paginador {...pagMov} />}
       {imagenVista && (
         <Modal titulo="Comprobante" ancho="ancho" onCerrar={() => setImagenVista(null)}>
           <div className="cc-reporte">

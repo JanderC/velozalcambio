@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Header } from "../../components/common/Header";
 import { MiDiaHoy } from "../rendimiento/MiDiaHoy";
 import { Modal } from "../../components/common/Modal";
+import { Paginador, usePagina } from "../../components/common/Paginador";
 import { ApiError } from "../../api/client";
 import { getUrlComprobante } from "../../api/cuentasCorrientes.api";
 import {
@@ -104,6 +105,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   );
   const pendientes = useMemo(() => (taquilla?.pendientes ?? []).filter(coincide), [taquilla, coincide]);
   const pagadas = useMemo(() => (taquilla?.pagadasHoy ?? []).filter(coincide), [taquilla, coincide]);
+  const pagPagadas = usePagina(pagadas);
   const abierta = taquilla?.sesion.abierta ?? false;
 
   // Protección entre taquillas: al buscar una referencia se mira también si ya se pagó, acá o en la otra taquilla
@@ -322,7 +324,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
             {abierta ? "Pagadas en esta caja" : "Pagadas hoy"} <span>{pagadas.length}</span>
           </h2>
           <ul>
-            {pagadas.map((s) => (
+            {pagPagadas.visibles.map((s) => (
               <li key={s.id} className="tq-solicitud" onClick={() => setDetalle(s)} title="Ver todos los datos y el comprobante">
                 <div className="tq-solicitud-datos">
                   <strong>{s.cliente_nombre}</strong>
@@ -342,6 +344,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
               </li>
             ))}
           </ul>
+          <Paginador {...pagPagadas} />
         </section>
       )}
     </>
@@ -350,6 +353,8 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   return (
     <div className="cc-page">
       <Header />
+      {/* Lo que más usan: la conversión, siempre de primero */}
+      {taquilla && <OperacionesTaquilla taquilla={taquilla} onCambio={setTaquilla} />}
       {/* lo que lleva hoy: los clientes que atendió */}
       <MiDiaHoy tipo="taquilla" />
       {/* Arriba de todo: el buscador */}
@@ -512,8 +517,6 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
         </section>
       )}
 
-      {/* Ingreso / egreso de ventanilla, debajo de la caja */}
-      {taquilla && <OperacionesTaquilla taquilla={taquilla} onCambio={setTaquilla} />}
 
       {!buscando && error && <p className="cc-form-error tq-error">{error}</p>}
 
