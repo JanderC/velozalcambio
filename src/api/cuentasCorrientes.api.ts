@@ -1,3 +1,4 @@
+import { preguntarRepetido, TEXTOS_CONFIRMACION } from "../components/common/preguntarRepetido";
 import { api, ApiError } from "./client";
 
 export interface Canal {
@@ -432,7 +433,7 @@ type Registrado = { movimiento: { id: number }; saldoNuevo: string; transferenci
 
 /**
  * Registra el movimiento. Si el servidor avisa que parece una confirmación repetida (mismo cliente, medio y monto en
- * el día), no se guarda hasta que la persona escriba OTRA: casi siempre es la misma cargada dos veces.
+ * el día) y sin referencia distinta, se pregunta con dos botones si es otra transferencia.
  */
 export async function registrarMovimientoCC({ imagenes, ...data }: RegistrarMovimientoInput): Promise<Registrado> {
   const huellas = imagenes?.length ? [...new Set((await Promise.all(imagenes.map(huellaDe))).filter((h): h is string => !!h))] : [];
@@ -441,10 +442,7 @@ export async function registrarMovimientoCC({ imagenes, ...data }: RegistrarMovi
     return await api.post<Registrado>("/cuentas-corrientes/movimientos", cuerpo);
   } catch (e) {
     if (!(e instanceof ApiError) || e.codigo !== "POSIBLE_DOBLE") throw e;
-    const respuesta = window.prompt(
-      `⚠️ ${e.message}\n\nRevisá el comprobante: si es la misma transferencia, NO la guardes (cancelá).\n\nSi de verdad es OTRA transferencia distinta, escribí OTRA y aceptá:`
-    );
-    if ((respuesta ?? "").trim().toUpperCase() !== "OTRA") throw new ApiError(409, `No se guardó: ${e.message}`, [], "DOBLE_CANCELADO");
+    if (!(await preguntarRepetido(e.message, TEXTOS_CONFIRMACION))) throw new ApiError(409, `No se guardó: ${e.message}`, [], "DOBLE_CANCELADO");
     return api.post<Registrado>("/cuentas-corrientes/movimientos", { ...cuerpo, confirmarDoble: true });
   }
 }
