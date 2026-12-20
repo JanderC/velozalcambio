@@ -386,3 +386,14 @@
 .tq-grupo-total { margin: 0 0 10px; color: #4b5563; }
 .tq-grupo-lista { margin: 0; padding: 0; list-style: none; }
 .tq-grupo-lista .tq-solicitud { margin-bottom: 8px; }
+
+/* Chips de Bancolombia / Otros métodos: se tocan para ver los movimientos */
+button.tq-banco-chip { cursor: pointer; font: inherit; }
+button.tq-banco-chip:hover { background: #dbe7f5; border-color: var(--color-navy); }
+.tq-medio-tabla { max-height: 65vh; overflow: auto; }
+.tq-medio-tabla table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.tq-medio-tabla th { position: sticky; top: 0; background: #f3f6fa; text-align: left; padding: 8px; font-size: 0.75rem; text-transform: uppercase; color: #4b5563; }
+.tq-medio-tabla td { padding: 8px; border-bottom: 1px solid #e5e9f0; vertical-align: top; }
+.tq-medio-tabla td.num { text-align: right; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tq-medio-clic { cursor: pointer; }
+.tq-medio-clic:hover { background: #f5f8fc; }

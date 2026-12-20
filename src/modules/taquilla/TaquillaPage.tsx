@@ -41,6 +41,70 @@ import "./taquilla.css";
 
 const NOMBRE_MONEDA: Record<string, string> = { COP: "Pesos", USD: "Dólares", EUR: "Euros" };
 
+/** Todo lo que se movió por Bancolombia u otros métodos en esta caja (no toca el efectivo): pagos de solicitudes y operaciones. */
+function PagosPorMedio({ medio, taquilla, onVer, onCerrar }: { medio: "BANCOLOMBIA" | "OTROS"; taquilla: Taquilla; onVer: (s: SolicitudTaquilla) => void; onCerrar: () => void }) {
+  const filas = [
+    ...taquilla.pagadasHoy
+      .filter((s) => s.pagado_medio === medio)
+      .map((s) => ({
+        clave: `s${s.id}`,
+        fecha: s.pagado_en ?? s.fecha,
+        tipo: "Pago de solicitud",
+        descripcion: `${(s.descripcion ?? "").split(" · ")[0]}${referenciaDe(s) ? ` · Ref ${referenciaDe(s)}` : ""}`,
+        cliente: s.cliente_nombre,
+        por: s.pagado_por_nombre,
+        monto: `− ${dinero(s.monto, s.moneda_codigo)}`,
+        solicitud: s as SolicitudTaquilla | null,
+      })),
+    ...taquilla.operaciones
+      .filter((o) => o.medio === medio && o.estado !== "ANULADA")
+      .map((o) => ({
+        clave: `o${o.id}`,
+        fecha: o.created_at,
+        tipo: `${o.tipo === "INGRESO" ? "Ingreso" : "Egreso"}${o.estado === "PENDIENTE" ? " (por confirmar)" : ""}`,
+        descripcion: (o.descripcion ?? "").split("\n").filter(Boolean).join(" · ") || "—",
+        cliente: o.cliente_nombre ?? "—",
+        por: o.usuario_nombre,
+        monto: `${o.tipo === "EGRESO" ? "− " : "+ "}${dinero(o.total, o.moneda_codigo)}`,
+        solicitud: null as SolicitudTaquilla | null,
+      })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const nombre = medio === "OTROS" ? "otros métodos" : "Bancolombia";
+  return (
+    <Modal titulo={`Movimientos por ${nombre}`} ancho="ancho" onCerrar={onCerrar}>
+      <p className="tq-grupo-total">No descuentan ni suman a la caja de efectivo. {filas.length === 0 && `Todavía no hay movimientos por ${nombre} en esta caja.`}</p>
+      {filas.length > 0 && (
+        <div className="tq-medio-tabla">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Cliente</th>
+                <th>Descripción</th>
+                <th>Por</th>
+                <th>Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((f) => (
+                <tr key={f.clave} className={f.solicitud ? "tq-medio-clic" : ""} onClick={() => f.solicitud && onVer(f.solicitud)} title={f.solicitud ? "Ver todos los datos y el comprobante" : undefined}>
+                  <td>{fechaHora(f.fecha)}</td>
+                  <td>{f.tipo}</td>
+                  <td>{f.cliente}</td>
+                  <td>{f.descripcion}</td>
+                  <td>{f.por ?? "—"}</td>
+                  <td className="num">{f.monto}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 /** Lo que suma cada moneda en una lista de solicitudes. */
 function totalesDe(lista: SolicitudTaquilla[]) {
   const t = new Map<string, string>();
@@ -124,6 +188,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   }, [pendientes]);
   const pagPendientes = usePagina(gruposPendientes);
   const [grupoAbierto, setGrupoAbierto] = useState<string | null>(null);
+  const [verMedio, setVerMedio] = useState<"BANCOLOMBIA" | "OTROS" | null>(null);
   const grupoVisto = gruposPendientes.find((g) => g.clave === grupoAbierto && g.lista.length > 1) ?? null;
   const abierta = taquilla?.sesion.abierta ?? false;
 
@@ -427,24 +492,24 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
             </button>
           ))}
           {taquilla && (
-            <span className="tq-banco-chip" title="Pagos hechos por transferencia de Bancolombia: no descuentan de la caja">
+            <button type="button" className="tq-banco-chip" onClick={() => setVerMedio("BANCOLOMBIA")} title="Ver todo lo que se pagó por Bancolombia: no descuenta de la caja">
               <Landmark size={13} />
               <span>Pagos Bancolombia</span>
               <strong>
                 {taquilla.pagosBancolombia.cantidad}
                 {taquilla.pagosBancolombia.totales.length > 0 && ` · ${taquilla.pagosBancolombia.totales.map((t) => dinero(t.total, t.codigo)).join(" + ")}`}
               </strong>
-            </span>
+            </button>
           )}
           {taquilla && (
-            <span className="tq-banco-chip" title="Pagos hechos por otros métodos: no descuentan de la caja">
+            <button type="button" className="tq-banco-chip" onClick={() => setVerMedio("OTROS")} title="Ver todo lo que se pagó por otros métodos: no descuenta de la caja">
               <Wallet size={13} />
               <span>Otros métodos</span>
               <strong>
                 {taquilla.pagosOtros.cantidad}
                 {taquilla.pagosOtros.totales.length > 0 && ` · ${taquilla.pagosOtros.totales.map((t) => dinero(t.total, t.codigo)).join(" + ")}`}
               </strong>
-            </span>
+            </button>
           )}
           {taquilla && abierta && (
             <button className="cc-btn-secundario tq-caja-accion" onClick={() => (setAvisoDeuda(null), setVerDeudas(true))} title="Un cliente vino a pagar lo que debe o se le prestó: queda en su cuenta por cobrar">
@@ -574,6 +639,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
         </Modal>
       )}
       {verHistorial && <HistorialTaquilla nombre={taquilla?.caja.nombre ?? `Taquilla ${numero}`} onCerrar={() => setVerHistorial(false)} />}
+      {verMedio && taquilla && <PagosPorMedio medio={verMedio} taquilla={taquilla} onVer={setDetalle} onCerrar={() => setVerMedio(null)} />}
       {grupoVisto && (
         <Modal titulo={`${grupoVisto.lista[0]!.cliente_nombre} · ${grupoVisto.lista.length} transferencias por pagar`} ancho="ancho" onCerrar={() => setGrupoAbierto(null)}>
           <p className="tq-grupo-total">
