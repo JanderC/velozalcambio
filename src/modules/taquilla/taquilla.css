@@ -363,3 +363,29 @@
 .tq-confirmaciones .cc-lista { max-height: calc(100vh - 110px); }
 .tq-btn-confirmaciones { border-color: #e0a100; color: #8a6200; background: #fff8e6; }
 .tq-sello-confirmado { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin-top: 3px; padding: 2px 8px; border-radius: 999px; background: #e8f6ec; color: #1a7f37; font-size: 0.75rem; font-weight: 700; }
+
+/* ---------- Ventanilla más cómoda para la cajera ---------- */
+/* los saldos de la caja, grandes y a la vista */
+.tq-caja-franja { gap: 10px; }
+.tq-caja-titulo { font-size: 1.15rem; }
+.tq-moneda-chica { padding: 8px 14px; border-radius: 12px; }
+.tq-moneda-chica span { font-size: 0.75rem; }
+.tq-moneda-chica strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+/* el buscador, grande y siempre a mano */
+.tq-buscador { position: sticky; top: 0; z-index: 5; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08); }
+.tq-buscador input { font-size: 1.05rem; }
+/* cada solicitud como tarjeta: el monto grande y los botones grandes */
+.tq-lista .tq-solicitud { border-radius: 14px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06); transition: box-shadow 0.15s; }
+.tq-lista .tq-solicitud:hover { box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12); }
+.tq-lista:not(.tq-pagadas) .tq-solicitud-datos strong { font-size: 1.1rem; text-transform: uppercase; letter-spacing: 0.01em; }
+.tq-lista:not(.tq-pagadas) .tq-solicitud-monto strong { font-size: 1.6rem; }
+.tq-pagar { min-height: 48px; font-size: 1.02rem; }
+.tq-pagar-banco { min-height: 48px; }
+/* las que no están confirmadas, apagadas: no se pagan por error */
+.tq-solicitud.sin-confirmar { background: #fafafa; opacity: 0.85; }
+.tq-solicitud.sin-confirmar .tq-solicitud-monto strong { color: #9ca3af; }
+/* resumen del día */
+.tq-resumen-dia { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 24px; padding: 12px 16px; border-radius: 12px; background: #f1f5f9; color: #334155; font-size: 0.92rem; }
+.tq-resumen-dia b { color: #0f172a; font-variant-numeric: tabular-nums; }
+/* aviso verde de lo último que se pagó */
+.tq-hecho { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; background: #1a7f37; color: #fff; font-weight: 700; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
