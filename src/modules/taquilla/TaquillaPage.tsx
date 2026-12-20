@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, HandCoins, History, Image as IconoImagen, Landmark, Lock, LockOpen, Search, ShieldCheck, Wallet } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Header } from "../../components/common/Header";
@@ -103,31 +103,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
     [buscar]
   );
   const pendientes = useMemo(() => (taquilla?.pendientes ?? []).filter(coincide), [taquilla, coincide]);
-  // F2 lleva al buscador desde cualquier parte; con Enter en el buscador se abre la primera solicitud que coincide
-  const buscador = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const alTeclear = (e: KeyboardEvent) => {
-      if (e.key !== "F2") return;
-      e.preventDefault();
-      buscador.current?.focus();
-      buscador.current?.select();
-    };
-    document.addEventListener("keydown", alTeclear);
-    return () => document.removeEventListener("keydown", alTeclear);
-  }, []);
-  // el aviso verde de lo último que se pagó (se va solo)
-  const [hecho, setHecho] = useState<string | null>(null);
-  useEffect(() => {
-    if (!hecho) return;
-    const t = setTimeout(() => setHecho(null), 4000);
-    return () => clearTimeout(t);
-  }, [hecho]);
   const pagadas = useMemo(() => (taquilla?.pagadasHoy ?? []).filter(coincide), [taquilla, coincide]);
-  const totalesPagadas = useMemo(() => {
-    const por = new Map<string, string>();
-    for (const p of taquilla?.pagadasHoy ?? []) por.set(p.moneda_codigo, sumarDecimales(por.get(p.moneda_codigo) ?? "0", p.monto));
-    return [...por.entries()];
-  }, [taquilla]);
   const abierta = taquilla?.sesion.abierta ?? false;
 
   // Protección entre taquillas: al buscar una referencia se mira también si ya se pagó, acá o en la otra taquilla
@@ -166,7 +142,6 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
       setTaquilla(await pagarSolicitud(s.id, medio, retira ?? null));
       setDetalle(null);
       setError(null);
-      setHecho(`Pagado a ${s.cliente_nombre} · ${dinero(s.monto, s.moneda_codigo)}${medio !== "EFECTIVO" ? ` ${textoMedio(medio)}` : " en efectivo"}`);
       setAviso({
         titulo: "Transacción entregada",
         resumen: `Se le pagó ${dinero(s.monto, s.moneda_codigo)} a ${s.cliente_nombre}${medio !== "EFECTIVO" ? ` ${textoMedio(medio)}` : " en efectivo"}${retira?.nombre ? `. Retiró ${retira.nombre}` : ""}.`,
@@ -271,6 +246,8 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
       </span>
     );
 
+  // Al buscar (una referencia, un nombre…) los resultados salen pegados al buscador, no al final de la pantalla
+  const buscando = buscar.trim() !== "";
   const listas = (
     <>
       {/* Lo buscado ya se retiró: se avisa dónde y cuándo, arriba de todo */}
@@ -375,6 +352,16 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
       <Header />
       {/* lo que lleva hoy: los clientes que atendió */}
       <MiDiaHoy tipo="taquilla" />
+      {/* Arriba de todo: el buscador */}
+      <div className="cc-buscador-top tq-buscador">
+        <Search size={20} />
+        <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre, teléfono, cédula o referencia" aria-label="Buscar solicitud" autoFocus />
+      </div>
+
+      {/* al buscar, el aviso de error también va arriba, junto a los resultados */}
+      {buscando && error && <p className="cc-form-error tq-error">{error}</p>}
+      {buscando && listas}
+
       {/* La caja, en chico: cuánto hay en cada moneda y abrir o cerrar */}
       <section className="tq-caja" aria-label="Caja de taquilla">
         <div className="tq-caja-franja">
@@ -507,25 +494,6 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
         )}
       </section>
 
-      {/* El buscador (F2) y lo que hay por pagar, justo debajo de la caja: es lo que más se usa en la ventanilla */}
-      <div className="cc-buscador-top tq-buscador">
-        <Search size={20} />
-        <input
-          ref={buscador}
-          value={buscar}
-          onChange={(e) => setBuscar(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && pendientes[0]) setDetalle(pendientes[0]);
-            if (e.key === "Escape") setBuscar("");
-          }}
-          placeholder="Buscar por nombre, teléfono, cédula o referencia (F2) · Enter abre la primera"
-          aria-label="Buscar solicitud"
-          autoFocus
-        />
-      </div>
-      {error && <p className="cc-form-error tq-error">{error}</p>}
-      {listas}
-
       {/* Lo que entró o salió de esta caja desde otros módulos: suma o resta en la caja, pero no es de ventanilla */}
       {!!taquilla?.deOtrosModulos?.length && (
         <section className="tq-otros-modulos">
@@ -547,29 +515,10 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
       {/* Ingreso / egreso de ventanilla, debajo de la caja */}
       {taquilla && <OperacionesTaquilla taquilla={taquilla} onCambio={setTaquilla} />}
 
-      {/* Resumen del día, para cuadrar al cerrar */}
-      {taquilla && (
-        <div className="tq-resumen-dia" aria-label="Resumen de hoy">
-          <span>
-            Pagadas hoy <b>{taquilla.pagadasHoy.length}</b>
-            {totalesPagadas.length > 0 && <> · {totalesPagadas.map(([codigo, total]) => dinero(total, codigo)).join(" + ")}</>}
-          </span>
-          <span>
-            Por Bancolombia <b>{taquilla.pagosBancolombia.cantidad}</b>
-          </span>
-          <span>
-            Otros métodos <b>{taquilla.pagosOtros.cantidad}</b>
-          </span>
-          <span>
-            Por pagar <b>{taquilla.pendientes.length}</b>
-          </span>
-        </div>
-      )}
-      {hecho && (
-        <div className="tq-hecho" role="status">
-          <CheckCircle2 size={18} /> {hecho}
-        </div>
-      )}
+      {!buscando && error && <p className="cc-form-error tq-error">{error}</p>}
+
+      {/* Sin buscar, las solicitudes van abajo de todo */}
+      {!buscando && listas}
 
       {verConfirmaciones && (
         <Modal titulo="Confirmaciones" ancho="ancho" cerrarConEsc={false} onCerrar={() => (setVerConfirmaciones(false), void cargar())}>
