@@ -106,6 +106,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   const pendientes = useMemo(() => (taquilla?.pendientes ?? []).filter(coincide), [taquilla, coincide]);
   const pagadas = useMemo(() => (taquilla?.pagadasHoy ?? []).filter(coincide), [taquilla, coincide]);
   const pagPagadas = usePagina(pagadas);
+  const pagPendientes = usePagina(pendientes);
   const abierta = taquilla?.sesion.abierta ?? false;
 
   // Protección entre taquillas: al buscar una referencia se mira también si ya se pagó, acá o en la otra taquilla
@@ -290,7 +291,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
         {!taquilla && !error && <p className="cc-lista-aviso">Cargando…</p>}
         {taquilla && pendientes.length === 0 && <p className="cc-lista-aviso">{buscar ? "Ninguna solicitud coincide." : "No hay solicitudes por pagar."}</p>}
         <ul>
-          {pendientes.map((s) => (
+          {pagPendientes.visibles.map((s) => (
             <li key={s.id} className={`tq-solicitud ${porConfirmar(s) ? "sin-confirmar" : ""}`} onClick={() => setDetalle(s)} title="Ver todos los datos y el comprobante">
               <div className="tq-solicitud-datos">
                 <strong>
@@ -316,6 +317,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
             </li>
           ))}
         </ul>
+        <Paginador {...pagPendientes} />
       </section>
 
       {pagadas.length > 0 && (
