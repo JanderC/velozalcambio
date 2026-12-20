@@ -31,6 +31,7 @@ export interface SaldoTaquilla {
 /** Una solicitud de Confirmaciones: lo que hay que entregarle al cliente en efectivo. */
 export interface SolicitudTaquilla {
   id: number;
+  tercero_id?: number;
   fecha: string;
   descripcion: string | null;
   monto: string;

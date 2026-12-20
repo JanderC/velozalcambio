@@ -378,3 +378,11 @@
 .paginador button { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid #d0d7e2; border-radius: 6px; background: #fff; color: var(--color-navy); cursor: pointer; }
 .paginador button:disabled { opacity: 0.4; cursor: default; }
 .paginador button:not(:disabled):hover { background: #eaf1f8; }
+
+/* Un cliente con varias transferencias por pagar: una sola tarjeta */
+.tq-solicitud-grupo { cursor: pointer; border-left-color: var(--color-navy); }
+.tq-grupo-cantidad { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--color-navy); color: #fff; font-size: 0.75rem; font-weight: 700; vertical-align: middle; }
+.tq-ver-grupo { align-self: center; }
+.tq-grupo-total { margin: 0 0 10px; color: #4b5563; }
+.tq-grupo-lista { margin: 0; padding: 0; list-style: none; }
+.tq-grupo-lista .tq-solicitud { margin-bottom: 8px; }

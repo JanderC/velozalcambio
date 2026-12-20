@@ -41,6 +41,13 @@ import "./taquilla.css";
 
 const NOMBRE_MONEDA: Record<string, string> = { COP: "Pesos", USD: "Dólares", EUR: "Euros" };
 
+/** Lo que suma cada moneda en una lista de solicitudes. */
+function totalesDe(lista: SolicitudTaquilla[]) {
+  const t = new Map<string, string>();
+  for (const s of lista) t.set(s.moneda_codigo, sumarDecimales(t.get(s.moneda_codigo) ?? "0", s.monto));
+  return [...t.entries()].map(([codigo, total]) => ({ codigo, total }));
+}
+
 function dinero(monto: string, codigo: string) {
   const negativo = monto.startsWith("-");
   const numero = formatearMonto(negativo ? monto.slice(1) : monto, codigo);
@@ -106,7 +113,18 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   const pendientes = useMemo(() => (taquilla?.pendientes ?? []).filter(coincide), [taquilla, coincide]);
   const pagadas = useMemo(() => (taquilla?.pagadasHoy ?? []).filter(coincide), [taquilla, coincide]);
   const pagPagadas = usePagina(pagadas);
-  const pagPendientes = usePagina(pendientes);
+  // Un cliente con varias transferencias por pagar sale una sola vez; al abrirlo se ven todas
+  const gruposPendientes = useMemo(() => {
+    const grupos = new Map<string, SolicitudTaquilla[]>();
+    for (const s of pendientes) {
+      const clave = s.tercero_id ? `t${s.tercero_id}` : `n${s.cliente_nombre.trim().toLowerCase()}`;
+      grupos.set(clave, [...(grupos.get(clave) ?? []), s]);
+    }
+    return [...grupos.entries()].map(([clave, lista]) => ({ clave, lista }));
+  }, [pendientes]);
+  const pagPendientes = usePagina(gruposPendientes);
+  const [grupoAbierto, setGrupoAbierto] = useState<string | null>(null);
+  const grupoVisto = gruposPendientes.find((g) => g.clave === grupoAbierto && g.lista.length > 1) ?? null;
   const abierta = taquilla?.sesion.abierta ?? false;
 
   // Protección entre taquillas: al buscar una referencia se mira también si ya se pagó, acá o en la otra taquilla
@@ -291,7 +309,28 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
         {!taquilla && !error && <p className="cc-lista-aviso">Cargando…</p>}
         {taquilla && pendientes.length === 0 && <p className="cc-lista-aviso">{buscar ? "Ninguna solicitud coincide." : "No hay solicitudes por pagar."}</p>}
         <ul>
-          {pagPendientes.visibles.map((s) => (
+          {pagPendientes.visibles.map(({ clave, lista }) => {
+            const s = lista[0]!;
+            if (lista.length > 1)
+              return (
+                <li key={clave} className="tq-solicitud tq-solicitud-grupo" onClick={() => setGrupoAbierto(clave)} title="Ver todas sus transferencias, con el comprobante de cada una">
+                  <div className="tq-solicitud-datos">
+                    <strong>
+                      {s.cliente_nombre} <span className="tq-grupo-cantidad">{lista.length} transferencias</span>
+                    </strong>
+                    <span>{[s.cliente_cedula ? `CC ${s.cliente_cedula}` : null, s.cliente_telefono].filter(Boolean).join(" · ") || "sin cédula ni teléfono"}</span>
+                    <span>Refs: {lista.map((x) => referenciaDe(x) || "—").join(" · ")}</span>
+                  </div>
+                  <div className="tq-solicitud-monto">
+                    <span>Recibe en total</span>
+                    <strong>{totalesDe(lista).map((t) => dinero(t.total, t.codigo)).join(" + ")}</strong>
+                  </div>
+                  <button type="button" className="tq-pagar-banco tq-ver-grupo" onClick={(e) => (e.stopPropagation(), setGrupoAbierto(clave))}>
+                    Ver las {lista.length}
+                  </button>
+                </li>
+              );
+            return (
             <li key={s.id} className={`tq-solicitud ${porConfirmar(s) ? "sin-confirmar" : ""}`} onClick={() => setDetalle(s)} title="Ver todos los datos y el comprobante">
               <div className="tq-solicitud-datos">
                 <strong>
@@ -315,7 +354,8 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
               </div>
               {botonPagar(s)}
             </li>
-          ))}
+            );
+          })}
         </ul>
         <Paginador {...pagPendientes} />
       </section>
@@ -534,6 +574,38 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
         </Modal>
       )}
       {verHistorial && <HistorialTaquilla nombre={taquilla?.caja.nombre ?? `Taquilla ${numero}`} onCerrar={() => setVerHistorial(false)} />}
+      {grupoVisto && (
+        <Modal titulo={`${grupoVisto.lista[0]!.cliente_nombre} · ${grupoVisto.lista.length} transferencias por pagar`} ancho="ancho" onCerrar={() => setGrupoAbierto(null)}>
+          <p className="tq-grupo-total">
+            Total: <b>{totalesDe(grupoVisto.lista).map((t) => dinero(t.total, t.codigo)).join(" + ")}</b> · tocá una para ver todos sus datos y el comprobante
+          </p>
+          <ul className="tq-lista tq-grupo-lista">
+            {grupoVisto.lista.map((s) => (
+              <li key={s.id} className={`tq-solicitud ${porConfirmar(s) ? "sin-confirmar" : ""}`} onClick={() => setDetalle(s)} title="Ver todos los datos y el comprobante">
+                <div className="tq-solicitud-datos">
+                  <strong>
+                    Ref: {referenciaDe(s) || "—"}
+                    {s.tiene_comprobante && <IconoImagen size={15} aria-label="Tiene imagen del comprobante" />}
+                  </strong>
+                  <span>
+                    {(s.descripcion ?? "").split(" · ")[0]} · {fechaHora(s.fecha)}
+                  </span>
+                  {s.confirmado_en && !porConfirmar(s) && (
+                    <span className="tq-sello-confirmado">
+                      <ShieldCheck size={13} /> {textoConfirmada(s)}
+                    </span>
+                  )}
+                </div>
+                <div className="tq-solicitud-monto">
+                  <span>{Number(s.pagado_parcial ?? 0) > 0 ? "Retira en efectivo" : "Recibe"}</span>
+                  <strong>{dinero(s.monto, s.moneda_codigo)}</strong>
+                </div>
+                {botonPagar(s)}
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
       {detalle && <DetalleSolicitud solicitud={detalle} accion={detalle.pagado_en ? null : botonPagar(detalle)} onCerrar={() => setDetalle(null)} />}
 
       {moviendo && (
