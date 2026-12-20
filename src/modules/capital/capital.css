@@ -32,7 +32,8 @@
 .cap-bloque h2 { margin: 0; padding: 10px 14px; color: white; font-family: "Space Grotesk", sans-serif; font-size: 1rem; text-align: center; letter-spacing: 0.02em; }
 .cap-bloque.azul h2 { background: #1d39c4; }
 .cap-bloque.rojo h2 { background: #d0161e; }
-.cap-bloque.magenta h2 { background: #c026d3; }
+/* bolívares: los colores del logo (amarillo, azul y rojo) */
+.cap-bloque.magenta h2 { background: linear-gradient(#0b3d91, #0b3d91) top / 100% calc(100% - 6px) no-repeat, linear-gradient(90deg, #f6c500 0 33.3%, #0b3d91 33.3% 66.6%, #d21f2b 66.6%) bottom / 100% 6px no-repeat; color: #fff; }
 .cap-bloque.cian h2 { background: #0891b2; }
 .cap-bloque.verde h2 { background: #15803d; }
 .cap-bloque h3 { margin: 14px 14px 4px; font-size: 0.82rem; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: 0.04em; }
