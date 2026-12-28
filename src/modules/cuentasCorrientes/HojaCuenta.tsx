@@ -164,15 +164,16 @@ function monedaDeReferencia(texto: string): string | null {
   if (/peso|\bcop\b|nequi|bancolombia|daviplata|consignaci/.test(t)) return "COP";
   return null;
 }
-// Botones rápidos de "Moneda de este movimiento": eligen la moneda y escriben la referencia de una vez
-const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolean) => string; descripcion?: string; egreso?: boolean }[] = [
-  { codigo: "VES", texto: "Bolívares", referencia: (v) => `${v ? "Venta" : "Compra"} de Bs` },
-  { codigo: "USD", texto: "Zelle", referencia: (v) => `${v ? "Venta" : "Compra"} Zelle`, descripcion: "Zelle" },
-  { codigo: "USDT", texto: "USDT", referencia: (v) => `${v ? "Venta" : "Compra"} de USDT` },
-  { codigo: "USD", texto: "Dólares", referencia: (v) => `${v ? "Venta" : "Compra"} de dólares` },
-  { codigo: "COP", texto: "Pesos", referencia: (v) => `${v ? "Venta" : "Compra"} de pesos` },
-  // Bancolombia: pesos que salen por Bancolombia, va como egreso
-  { codigo: "COP", texto: "Bancolombia", referencia: () => "Bancolombia", egreso: true },
+// Botones rápidos de "Moneda de este movimiento": eligen la moneda, pasan a Egreso y la referencia es solo el nombre
+// (Zelle, Bolívares, Pesos…; se puede editar). Lo que entra es con el botón Abono (Ingreso, referencia "Abono").
+const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolean) => string; descripcion?: string; sinTasa?: boolean }[] = [
+  { codigo: "VES", texto: "Bolívares", referencia: () => "Bolívares" },
+  { codigo: "USD", texto: "Zelle", referencia: () => "Zelle", descripcion: "Zelle" },
+  { codigo: "USDT", texto: "USDT", referencia: () => "USDT" },
+  { codigo: "USD", texto: "Dólares", referencia: () => "Dólares" },
+  { codigo: "COP", texto: "Pesos", referencia: () => "Pesos" },
+  // Bancolombia: pesos que salen por Bancolombia, sin tasa: el monto va directo
+  { codigo: "COP", texto: "Bancolombia", referencia: () => "Bancolombia", sinTasa: true },
 ];
 const NOMBRE_MONEDA: Record<string, string> = { VES: "bolívares", USD: "dólares", USDT: "USDT", EUR: "euros", COP: "pesos" };
 // la referencia que pone el botón Abono: "Abono" o "Abono en dólares" (se cambia sola al elegir otra moneda)
@@ -2377,9 +2378,10 @@ function FilaNueva({
     salirDeAbono();
     setMonedaMov(a.codigo);
     alCambiarReferencia(a.referencia(!resta));
-    // Bancolombia: egreso sin tasa ni comisión; el monto va directo (a mano o de la captura)
-    if (a.egreso) {
-      setResta(false);
+    // todos los atajos son egreso (lo que entra es Abono)
+    setResta(false);
+    // Bancolombia: sin tasa ni comisión; el monto va directo (a mano o de la captura)
+    if (a.sinTasa) {
       setTasa("");
       setEsPorcentaje(false);
       setEnCobro(false);
@@ -2425,7 +2427,7 @@ function FilaNueva({
     setRecibeEn(cuenta.moneda_codigo);
     setEnCobro(false);
     setTasa("");
-    if (!referencia.trim() || REFERENCIA_ABONO.test(referencia.trim())) setReferencia(deLaCuenta ? "Abono" : `Abono en ${NOMBRE_MONEDA[codigo] ?? codigo}`);
+    if (!referencia.trim() || REFERENCIA_ABONO.test(referencia.trim())) setReferencia("Abono");
     // lo que ya se escribió pasa a la casilla que toca: monto directo (moneda de la cuenta) o cantidad (otra moneda)
     if (deLaCuenta && !montoDirecto.trim() && cantidad.trim()) {
       setMontoDirecto(cantidad);
