@@ -2420,7 +2420,6 @@ function FilaNueva({
   }
   // "Abonó en": abona 500 dólares a una cuenta en pesos (× tasa) o pesos a una cuenta en dólares (÷ tasa):
   // se convierte a la moneda de la cuenta y eso se le descuenta; a la caja entra lo que trajo (los 500 USD)
-  const porBancolombia = modoAbono && monedaMov === "COP" && /bancolombia/i.test(referencia);
   function abonarEn(codigo: string) {
     const deLaCuenta = codigo === cuenta.moneda_codigo;
     setMonedaMov(codigo);
@@ -2443,11 +2442,13 @@ function FilaNueva({
     if (principal && !principal.porDefecto && !principal.porcentaje) setTasa(principal.valor);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modoAbono, convierte, enCobro, monedaMov, principal?.valor]);
-  // abono por Bancolombia: llegan pesos (se convierten si la cuenta es en otra moneda) y la referencia lo dice
-  function abonarPorBancolombia() {
-    abonarEn("COP");
-    if (!referencia.trim() || REFERENCIA_ABONO.test(referencia.trim())) setReferencia("Abono por Bancolombia");
-    if (!persona.trim()) setPersona("Bancolombia");
+  // "Abonó en" con los mismos botones de arriba (Bolívares, Zelle, USDT, Dólares, Pesos, Bancolombia), pero como ingreso:
+  // la referencia es el mismo nombre
+  function abonarConAtajo(a: (typeof ATAJOS_MONEDA)[number]) {
+    abonarEn(a.codigo);
+    setReferencia(a.referencia(false));
+    const puestaPorAtajo = ATAJOS_MONEDA.some((x) => x.descripcion && x.descripcion === persona.trim()) || persona.trim() === "Bancolombia";
+    if (!persona.trim() || puestaPorAtajo) setPersona(a.descripcion ?? "");
   }
   function salirDeAbono(limpiarReferencia = false) {
     if (!modoAbono) return;
@@ -2462,7 +2463,7 @@ function FilaNueva({
     setReferencia(valor);
     // escribir otra operación (no "Abono…") saca del abono; mientras se borra o se escribe "Ab…" se queda
     const t = valor.trim().toLowerCase();
-    if (modoAbono && t && !t.startsWith("abono") && !"abono".startsWith(t)) salirDeAbono();
+    if (modoAbono && /^(compra|venta)\b/.test(t)) salirDeAbono();
     // "Abono ..." resta, igual que en el Excel donde va en negativo
     if (restaSegunReferencia(valor)) setResta(true);
     else if (enConfirmaciones && /^\s*compra/i.test(valor)) setResta(false);
@@ -3585,22 +3586,14 @@ function FilaNueva({
           {modoAbono ? (
             <div className="cc-abono-en" role="group" aria-label="Moneda en que abonó">
               <span>Abonó en</span>
-              {[...monedas]
-                .sort((a, b) => Number(b.codigo === cuenta.moneda_codigo) - Number(a.codigo === cuenta.moneda_codigo))
-                .map((m) => {
-                  const nombre = NOMBRE_MONEDA[m.codigo] ?? m.codigo;
-                  return (
-                    <button key={m.id} type="button" className={monedaMov === m.codigo && !porBancolombia ? "activo" : ""} aria-pressed={monedaMov === m.codigo && !porBancolombia} onClick={() => abonarEn(m.codigo)}>
-                      {nombre.charAt(0).toUpperCase() + nombre.slice(1)}
-                      {m.codigo === cuenta.moneda_codigo ? " · la de la cuenta" : ""}
-                    </button>
-                  );
-                })}
-              {monedas.some((m) => m.codigo === "COP") && (
-                <button type="button" className={porBancolombia ? "activo" : ""} aria-pressed={porBancolombia} onClick={abonarPorBancolombia} title="Abono en pesos que llegó por Bancolombia">
-                  Bancolombia
-                </button>
-              )}
+              {ATAJOS_MONEDA.filter((a) => monedas.some((m) => m.codigo === a.codigo)).map((a) => {
+                const activo = monedaMov === a.codigo && referencia.trim().toLowerCase() === a.referencia(false).toLowerCase();
+                return (
+                  <button key={a.texto} type="button" className={activo ? "activo" : ""} aria-pressed={activo} onClick={() => abonarConAtajo(a)} title={`Ingreso en ${a.texto}: referencia "${a.referencia(false)}"`}>
+                    {a.texto}
+                  </button>
+                );
+              })}
             </div>
           ) : (
             <label>
