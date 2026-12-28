@@ -166,9 +166,9 @@ function monedaDeReferencia(texto: string): string | null {
 }
 // Botones rápidos de "Moneda de este movimiento": eligen la moneda, pasan a Egreso y la referencia es solo el nombre
 // (Zelle, Bolívares, Pesos…; se puede editar). Lo que entra es con el botón Abono (Ingreso, referencia "Abono").
-const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolean) => string; descripcion?: string; sinTasa?: boolean }[] = [
+const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolean) => string; sinTasa?: boolean }[] = [
   { codigo: "VES", texto: "Bolívares", referencia: () => "Bolívares" },
-  { codigo: "USD", texto: "Zelle", referencia: () => "Zelle", descripcion: "Zelle" },
+  { codigo: "USD", texto: "Zelle", referencia: () => "Zelle" },
   { codigo: "USDT", texto: "USDT", referencia: () => "USDT" },
   { codigo: "USD", texto: "Dólares", referencia: () => "Dólares" },
   { codigo: "COP", texto: "Pesos", referencia: () => "Pesos" },
@@ -2388,9 +2388,7 @@ function FilaNueva({
       if (!montoDirecto.trim() && cantidad.trim()) setMontoDirecto(cantidad);
       setCantidad("");
     }
-    // la descripción puesta por otro atajo (ej. "Zelle") se cambia; la escrita a mano se respeta
-    const puestaPorAtajo = ATAJOS_MONEDA.some((x) => x.descripcion && x.descripcion === persona.trim());
-    if (!persona.trim() || puestaPorAtajo) setPersona(a.descripcion ?? "");
+    // la descripción queda libre: los atajos no la tocan
   }
   // elegir la moneda en la lista: si la referencia está vacía (o es la de otra moneda), se escribe sola
   function elegirMonedaMov(codigo: string) {
@@ -2410,8 +2408,6 @@ function FilaNueva({
     setEnCobro(false);
     setTasa("");
     if (!/^\s*abono/i.test(referencia)) setReferencia("Abono");
-    // la descripción que puso un atajo (ej. "Zelle") no es la del abono
-    if (ATAJOS_MONEDA.some((x) => x.descripcion && x.descripcion === persona.trim())) setPersona("");
     // lo que ya estaba escrito en la cantidad pasa a ser el monto del abono
     if (!montoDirecto.trim() && cantidad.trim()) {
       setMontoDirecto(cantidad);
@@ -2447,8 +2443,6 @@ function FilaNueva({
   function abonarConAtajo(a: (typeof ATAJOS_MONEDA)[number]) {
     abonarEn(a.codigo);
     setReferencia(a.referencia(false));
-    const puestaPorAtajo = ATAJOS_MONEDA.some((x) => x.descripcion && x.descripcion === persona.trim()) || persona.trim() === "Bancolombia";
-    if (!persona.trim() || puestaPorAtajo) setPersona(a.descripcion ?? "");
   }
   function salirDeAbono(limpiarReferencia = false) {
     if (!modoAbono) return;
@@ -3575,7 +3569,7 @@ function FilaNueva({
               <button
                 key={a.texto}
                 type="button"
-                className={!modoAbono && monedaMov === a.codigo && monedaDeReferencia(referencia) === a.codigo && (a.descripcion ? /zelle/i.test(referencia) : !/zelle/i.test(referencia)) && (a.texto === "Bancolombia") === /bancolombia/i.test(referencia) ? "activo" : ""}
+                className={!modoAbono && monedaMov === a.codigo && monedaDeReferencia(referencia) === a.codigo && (a.texto === "Zelle") === /zelle/i.test(referencia) && (a.texto === "Bancolombia") === /bancolombia/i.test(referencia) ? "activo" : ""}
                 onClick={() => usarAtajoMoneda(a)}
                 title={`Moneda ${a.codigo} y referencia "${a.referencia(!resta)}"`}
               >
