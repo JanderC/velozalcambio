@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight, CircleCheckBig, HandCoins, MessageCircle, Plus, Search, Send, Share2, UserPlus } from "lucide-react";
 import { Header } from "../../components/common/Header";
+import { usePedido } from "../../hooks/usePedido";
 import { Modal } from "../../components/common/Modal";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
@@ -61,6 +62,11 @@ export function CuentasPorCobrarPagarPage({ modo = "cobrar" }: { modo?: "cobrar"
   const [transfiriendo, setTransfiriendo] = useState(false); // registrar una transferencia que le hicimos a alguien
   const [pagandoId, setPagandoId] = useState<number | null>(null); // el cliente que paga todo lo que debe
   const [pagosHechos, setPagosHechos] = useState(0); // al pagar con la hoja abierta, la hoja se vuelve a cargar
+  // Sofía: «cuentas por cobrar de Pedro»
+  usePedido(({ buscar: nombre }) => {
+    setAbiertaId(null);
+    if (nombre) setBuscar(nombre);
+  });
   const pagando = pagandoId !== null ? ((cuentas ?? []).find((c) => c.id === pagandoId) ?? null) : null;
   const debe = (c: CuentaCorrienteResumen) => !pagar && !c.saldo_actual.startsWith("-") && /[1-9]/.test(c.saldo_actual);
   // Pagar todo: me debe (cobro) o le debo (se le paga, en negativo): con cualquier saldo

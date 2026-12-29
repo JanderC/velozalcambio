@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { buscarTerceros, type Tercero } from "../../api/terceros.api";
 import { Header } from "../../components/common/Header";
+import { usePedido } from "../../hooks/usePedido";
 import { ClienteForm } from "./ClienteForm";
 import "./clientes.css";
 
@@ -12,17 +13,22 @@ export function ClientesPage() {
   const [error, setError] = useState<string | null>(null);
   const [mostrarFormNuevo, setMostrarFormNuevo] = useState(false);
   const navigate = useNavigate();
+  // una búsqueda lenta no debe pisar la que se pidió después
+  const ultima = useRef("");
+  // Sofía: «ficha de Ana»
+  usePedido(({ buscar }) => buscar && setQuery(buscar));
 
   async function cargarClientes(busqueda: string) {
+    ultima.current = busqueda;
     setCargando(true);
     setError(null);
     try {
       const data = await buscarTerceros(busqueda);
-      setClientes(data);
+      if (busqueda === ultima.current) setClientes(data);
     } catch {
-      setError("No se pudo cargar la lista de clientes.");
+      if (busqueda === ultima.current) setError("No se pudo cargar la lista de clientes.");
     } finally {
-      setCargando(false);
+      if (busqueda === ultima.current) setCargando(false);
     }
   }
 

@@ -1,6 +1,8 @@
 // Pruebas de la voz y los mensajes de la asistente (sin navegador).   →  npm run test:asistente
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { destinos, interpretarOrden } from "../src/components/asistente/navegacion.ts";
 import { cortarFrases, elegirVoz, hablable, pronunciar, separarFrases } from "../src/components/asistente/voz.ts";
 import { leerEventos } from "../src/components/asistente/sse.ts";
 import { alTocar, fechaBogota, marcarSaludo, momentoDe, presentacion, saludo, saludoPendiente, sinIa } from "../src/components/asistente/mensajes.ts";
@@ -108,5 +110,153 @@ describe("el chat", () => {
     for (let i = 0; i < 4; i++) {
       assert.doesNotMatch(sinIa("David", i), /api|clave|key|configur|servidor|anotado|hecho|listo,/i);
     }
+  });
+});
+
+describe("ir a una ventana sin IA", () => {
+  const taquillas = [
+    { numero: 1, nombre: "Taquilla 1" },
+    { numero: 2, nombre: "Taquilla 2" },
+  ];
+  // "ruta ver pestaña búsqueda", o el tipo de orden, o null si no es una orden (y entonces va a la IA)
+  const aDonde = (frase: string, desde = "/") => {
+    const o = interpretarOrden(frase, { ruta: desde, taquillas });
+    if (!o) return null;
+    return o.tipo !== "ir" ? o.tipo : [o.ruta, o.pedido.ver, o.pedido.pestana, o.pedido.buscar].filter(Boolean).join(" ");
+  };
+  const revisar = (casos: [string, string | null, string?][]) => {
+    for (const [frase, esperado, desde] of casos) assert.equal(aDonde(frase, desde), esperado, `${frase} (desde ${desde ?? "/"})`);
+  };
+
+  test("las distintas maneras de pedirlo", () => {
+    revisar([
+      ["ir a cuentas corrientes", "/cuentas-corrientes"],
+      ["Sofía, llévame a confirmaciones por favor", "/cajas-confirmaciones"],
+      ["ve a la pantalla de confirmaciones", "/cajas-confirmaciones"],
+      ["Confirmaciones.", "/cajas-confirmaciones"],
+      ["oye Sofía quiero que me lleves a confirmaciones", "/cajas-confirmaciones"],
+      ["me muestras los gastos", "/gastos"],
+      ["puedes abrir las cuentas por cobrar", "/cuentas-por-cobrar-pagar"],
+      ["quiero ver las tasas de hoy", "/tasas"],
+      ["muéstrame la tasa del día", "/tasas"],
+      ["vamos a la caja fuerte ya", "/caja-fuerte"],
+      ["pásame a la fuerte", "/caja-fuerte"],
+      ["ir a cajas", "/cajas"],
+      ["ir a atención de solicitudes", "/caja"],
+      ["abre solicitudes", "/solicitudes"],
+      ["ver el cierre de caja", "/cierre-caja"],
+      ["llévame al inicio", "/"],
+      ["volver al menú principal", "/"],
+      ["ver los gastos de este mes", "/gastos"],
+      ["mi día", "/rendimiento"],
+      ["a ver el capital", "/capital"],
+      ["métodos de pago", "/cuentas-empresa"],
+      ["cuentas de la empresa", "/cuentas-empresa"],
+      ["configuración de taquillas", "/configuracion/taquillas"],
+      ["ir a la TRM", "/tasas trm"],
+      ["muéstrame el mercado venezolano", "/tasas mercado"],
+      ["ver clientes frecuentes", "/reportes frecuentes"],
+      ["estado de cuenta", "/reportes estado-cuenta"],
+      ["cuadres de caja", "/reportes cuadres"],
+      ["las firmas de los clientes", "/contratos clientes"],
+      ["links para firmar", "/contratos links"],
+      ["abre los chats", "/whatsapp"],
+      ["ve a las líneas de WhatsApp", "/whatsapp/conexion"],
+      ["respuestas rápidas", "/whatsapp/rapidas"],
+    ]);
+  });
+
+  test("las taquillas y sus ventanas", () => {
+    revisar([
+      ["ir a taquilla", "/taquilla inicio"],
+      ["ve a la taquilla dos", "/taquilla-2 inicio"],
+      ["abre la segunda taquilla", "/taquilla-2 inicio"],
+      ["taquilla número 2", "/taquilla-2 inicio"],
+      ["historial de la taquilla", "/taquilla historial movimientos"],
+      ["ver el historial de la taquilla 2", "/taquilla-2 historial movimientos"],
+      ["ver el historial", "/taquilla-2 historial movimientos", "/taquilla-2"],
+      ["cierres", "/taquilla-2 historial cierres", "/taquilla-2"],
+      ["cierres", "/cierre-caja"],
+      ["movimientos de caja", "/taquilla historial movimientos", "/taquilla"],
+      ["movimientos de caja", "/reportes caja"],
+      ["deudas", "/cuentas-por-cobrar-pagar"],
+      ["deudas", "/taquilla deudas", "/taquilla"],
+      ["deudas y préstamos", "/taquilla deudas"],
+      ["pagos Bancolombia", "/taquilla bancolombia"],
+      ["ver Bancolombia", "/taquilla bancolombia", "/taquilla"],
+      ["ver Bancolombia", null],
+      ["otros métodos", "/taquilla otros"],
+      ["ingresos y egresos", "/taquilla historial operaciones"],
+      ["transferencias confirmadas", "/taquilla historial confirmadas"],
+      ["confirmaciones de taquilla", "/taquilla confirmaciones"],
+      ["confirmaciones", "/cajas-confirmaciones", "/taquilla"],
+    ]);
+  });
+
+  test("llegar buscando a alguien", () => {
+    revisar([
+      ["cuenta de Marcos", "/cuentas-corrientes Marcos"],
+      ["abre la cuenta corriente de José Peña", "/cuentas-corrientes José Peña"],
+      ["confirmaciones de la señora Maglir Becerra", "/cajas-confirmaciones Maglir Becerra"],
+      ["confirmaciones de Maglir de hoy", "/cajas-confirmaciones Maglir"],
+      ["ir a las cuentas por cobrar de Pedro", "/cuentas-por-cobrar-pagar Pedro"],
+      ["ficha de Ana", "/clientes Ana"],
+      ["busca al cliente Luis", "/clientes Luis"],
+      ["busca a Marcos en confirmaciones", "/cajas-confirmaciones Marcos"],
+      ["taquilla de Marcos", "/taquilla inicio Marcos"],
+      ["busca a Marcos en la taquilla 2", "/taquilla-2 inicio Marcos"],
+    ]);
+  });
+
+  test("volver, cerrar y preguntar a dónde", () => {
+    revisar([
+      ["volver", "volver"],
+      ["devuélvete", "volver"],
+      ["atrás por favor", "volver"],
+      ["ciérrate Sofía", "cerrar"],
+      ["¿A dónde puedes llevarme?", "ayuda"],
+    ]);
+  });
+
+  test("lo que no es ir a una ventana sigue a la IA", () => {
+    for (const frase of [
+      "¿Cuánto hay en caja?",
+      "¿Cómo va el día?",
+      "¿Quién nos debe?",
+      "¿Qué tasa hay hoy?",
+      "abre la caja",
+      "cierra la caja",
+      "registra un gasto de 50 mil",
+      "anota un préstamo a Pedro de 100 mil",
+      "cambia la tasa del Zelle a 3,4",
+      "ir a tasas y cambia la del Zelle",
+      "cuánto debe Marcos en cuentas corrientes",
+      "no vayas a gastos",
+      "¿qué gastos?",
+      "historial",
+      "busca a Marcos",
+      "sí",
+      "confirma",
+      "Sofía",
+      "",
+    ])
+      assert.equal(aDonde(frase), null, frase);
+  });
+
+  test("cada nombre de la lista lleva a lo suyo", () => {
+    for (const d of destinos(taquillas))
+      for (const como of d.como) assert.equal(aDonde(`ir a ${como}`), [d.ruta, d.ver].filter(Boolean).join(" "), como);
+  });
+
+  test("cada módulo del panel se puede pedir", () => {
+    const config = readFileSync(new URL("../src/modules/launcher/modulos.config.ts", import.meta.url), "utf8");
+    const rutas = config
+      .split(/\r?\n\s*\{\r?\n/)
+      .slice(1)
+      .filter((bloque) => !/oculto:\s*true/.test(bloque))
+      .map((bloque) => /ruta:\s*"([^"]+)"/.exec(bloque)?.[1] ?? "");
+    assert.ok(rutas.length > 15, `solo ${rutas.length} módulos leídos`);
+    const cubiertas = new Set(destinos(taquillas).map((d) => d.ruta));
+    assert.deepEqual(rutas.filter((r) => !cubiertas.has(r)), []);
   });
 });

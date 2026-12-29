@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Copy, Download, FileSignature, Search, Trash2, XCircle } from "lucide-react";
 import { Header } from "../../components/common/Header";
+import { usePedido } from "../../hooks/usePedido";
 import { ApiError } from "../../api/client";
 import { contratosApi, urlDeFirma, type ContratoResumen, type Firma, type LinkFirma } from "../../api/contratos.api";
 import { descargarContrato, type Finiquito, type Parte } from "../cuentasCorrientes/contrato/documentoContrato";
@@ -26,6 +27,11 @@ export function ContratosPage() {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [bajando, setBajando] = useState<number | null>(null);
+  // Sofía puede llevar a una pestaña o buscando a alguien
+  usePedido(({ ver, buscar: nombre }) => {
+    setVista((ver ?? "contratos") as Vista);
+    if (nombre) setBuscar(nombre);
+  });
 
   const cargar = useCallback(async () => {
     setError(null);

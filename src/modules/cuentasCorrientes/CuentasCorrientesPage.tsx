@@ -15,6 +15,7 @@ import { NuevaCuentaModal } from "./NuevaCuentaModal";
 import { ResumenCliente, cuentaPrincipal } from "./ResumenCliente";
 import { ListaEnOtrosModulos, cuentaParaTraer, useEnOtrosModulos } from "./EnOtrosModulos";
 import { PersonalizarCanalesModal } from "./PersonalizarCanalesModal";
+import { usePedido } from "../../hooks/usePedido";
 import "./cuentasCorrientes.css";
 
 const TIPOS: { valor: string; etiqueta: string }[] = [
@@ -116,6 +117,16 @@ export function CuentasCorrientesPage({ modo = "corrientes", incrustado = false 
   const [error, setError] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
   const [personalizando, setPersonalizando] = useState(false);
+  // Sofía: «cuenta de Marcos» o «ir a confirmaciones» (estando ya aquí se vuelve a la lista). No la de dentro de Taquilla
+  usePedido(({ buscar: nombre }) => {
+    setSeleccionadaId(null);
+    setViendoHistorial(false);
+    if (nombre) {
+      setTipo("");
+      setSentido("");
+      setBuscar(nombre);
+    }
+  }, !incrustado);
 
   // Qué es el cliente (proveedor, cliente, eventual…): se cambia ahí mismo en la lista
   async function cambiarTipo(c: CuentaCorrienteResumen, nuevo: TipoTercero) {

@@ -41,9 +41,11 @@ interface Props {
   onSilencio(): void;
   onCerrar(): void;
   onEstado(estado: EstadoAvatar): void;
+  /** «Llévame a…» se atiende sin IA. null = no era eso y sigue a la IA. */
+  onOrden(texto: string, continua: boolean): { respuesta: string; cierra: boolean } | null;
 }
 
-export default function Chat({ info, abierto, silencio, entrante, onSilencio, onCerrar, onEstado }: Props) {
+export default function Chat({ info, abierto, silencio, entrante, onSilencio, onCerrar, onEstado, onOrden }: Props) {
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [entrada, setEntrada] = useState("");
   const [ocupada, setOcupada] = useState(false);
@@ -130,7 +132,21 @@ export default function Chat({ info, abierto, silencio, entrante, onSilencio, on
 
   async function enviar(texto: string, porVoz = false) {
     const limpio = texto.trim().slice(0, 2000);
-    if (!limpio || peticion.current) return;
+    if (!limpio) return;
+    // ir a una ventana no pasa por la IA: se hace al instante, aunque esté contestando otra cosa
+    const orden = onOrden(limpio, continua);
+    if (orden) {
+      dejarDeOir();
+      callar();
+      setEntrada("");
+      setAviso(null);
+      const pedido = { id: nuevoId(), de: "yo" as const, texto: limpio };
+      const hecho = { id: nuevoId(), de: "ella" as const, texto: orden.respuesta, tarjetas: [] };
+      setMensajes((ms) => [...ms, pedido, hecho]);
+      if (!orden.cierra) decirYa(orden.respuesta, porVoz);
+      return;
+    }
+    if (peticion.current) return;
     dejarDeOir();
     callar();
     setEntrada("");

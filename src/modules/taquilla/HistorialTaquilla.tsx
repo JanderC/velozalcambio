@@ -22,16 +22,16 @@ function dinero(monto: string, codigo: string | null) {
 }
 const referenciaDe = (descripcion: string | null) => (descripcion ?? "").split(" · ")[1]?.trim() || "—";
 
-type Pestana = "movimientos" | "cierres" | "entregas" | "confirmadas" | "operaciones";
+export type Pestana = "movimientos" | "cierres" | "entregas" | "confirmadas" | "operaciones";
 
 /**
  * El historial de una taquilla: sus cierres anteriores (con el cuadre de cada moneda), lo que entregó, las
  * transferencias que confirmó y sus ingresos y egresos de ventanilla, en el rango de días que se elija.
  */
-export function HistorialTaquilla({ nombre, onCerrar }: { nombre: string; onCerrar: () => void }) {
+export function HistorialTaquilla({ nombre, onCerrar, inicial = "movimientos" }: { nombre: string; onCerrar: () => void; inicial?: Pestana }) {
   const [desde, setDesde] = useState(diasAtras(6));
   const [hasta, setHasta] = useState(hoy());
-  const [pestana, setPestana] = useState<Pestana>("movimientos");
+  const [pestana, setPestana] = useState<Pestana>(inicial);
   const [datos, setDatos] = useState<Historial | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);

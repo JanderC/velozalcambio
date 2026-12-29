@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Header } from "../../components/common/Header";
+import { usePedido } from "../../hooks/usePedido";
 import { useAuth } from "../../auth/useAuth";
 import { getTasasPublicas, getTrmColombia, getHistoricoMercado, type TasaPublica } from "../../api/tasas.api";
 import { TrmColombiaPanel } from "./TrmColombiaPanel";
@@ -40,6 +41,12 @@ export function TasasPage() {
   const [seccionActiva, setSeccionActiva] = useState("seccion-tasa-dia");
   // lo principal es la Tasa del día; la TRM, el mercado y las demás fuentes se abren con el botón
   const [verMas, setVerMas] = useState(false);
+  // Sofía puede llevar a la TRM, al mercado o a las otras fuentes: se despliega y se baja hasta ahí
+  usePedido(({ ver }) => {
+    if (!ver) return;
+    setVerMas(true);
+    setTimeout(() => irASeccion(`seccion-${ver}`), 150); // que la sección ya esté pintada
+  });
 
   useEffect(() => {
     getTasasPublicas().then(setTasasHoy).catch(() => setTasasHoy([]));

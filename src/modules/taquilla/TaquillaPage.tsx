@@ -30,7 +30,8 @@ import {
 import { formatearMonto, leerNumero, pctDeComision, sumarDecimales } from "../../utils/montos";
 import "../cuentasCorrientes/cuentasCorrientes.css";
 import { OperacionesTaquilla } from "./OperacionesTaquilla";
-import { HistorialTaquilla } from "./HistorialTaquilla";
+import { HistorialTaquilla, type Pestana } from "./HistorialTaquilla";
+import { usePedido } from "../../hooks/usePedido";
 import { textoConfirmada } from "./textoConfirmada";
 import { CuentasCorrientesPage } from "../cuentasCorrientes/CuentasCorrientesPage";
 import { AvisoClienteModal } from "../../components/whatsapp/AvisoClienteModal";
@@ -145,8 +146,8 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   const [abriendo, setAbriendo] = useState(false);
   const [cerrando, setCerrando] = useState(false);
   const [detalle, setDetalle] = useState<SolicitudTaquilla | null>(null);
-  // los cierres anteriores y todo lo que hizo esta taquilla
-  const [verHistorial, setVerHistorial] = useState(false);
+  // los cierres anteriores y todo lo que hizo esta taquilla (n cambia para abrirlo de nuevo en otra pestaña)
+  const [historial, setHistorial] = useState<{ pestana: Pestana; n: number } | null>(null);
   // Confirmaciones dentro de taquilla: llega el cliente, transfiere y la cajera le registra la confirmación ahí mismo
   const [verConfirmaciones, setVerConfirmaciones] = useState(false);
 
@@ -219,6 +220,20 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
   // Deudas y préstamos de Cuentas por Cobrar: pagó su deuda o se le prestó, en efectivo de esta caja
   const [verDeudas, setVerDeudas] = useState(false);
   const [avisoDeuda, setAvisoDeuda] = useState<string | null>(null);
+  // Sofía puede llegar buscando a alguien o pidiendo una ventana (historial, pagos por medio, deudas, confirmaciones)
+  usePedido(({ ver, pestana, buscar: nombre }) => {
+    if (nombre) setBuscar(nombre);
+    if (!ver) return;
+    setHistorial(ver === "historial" ? { pestana: (pestana ?? "movimientos") as Pestana, n: Date.now() } : null);
+    setVerMedio(ver === "bancolombia" ? "BANCOLOMBIA" : ver === "otros" ? "OTROS" : null);
+    setGrupoAbierto(null);
+    setDetalle(null);
+    if (ver === "confirmaciones") setVerConfirmaciones(true);
+    if (ver === "deudas") {
+      if (abierta) setVerDeudas(true);
+      else setError("Para Deudas y préstamos primero hay que abrir la caja.");
+    }
+  }, !!taquilla);
   async function pagar(s: SolicitudTaquilla, medio: MedioTaquilla = "EFECTIVO", retira?: QuienRetira | null) {
     if (medio === "EFECTIVO" && retira === undefined) return setPorRetirar(s);
     if (medio !== "EFECTIVO" && !window.confirm(`¿Se le pagó ${dinero(s.monto, s.moneda_codigo)} a ${s.cliente_nombre} ${textoMedio(medio)}? No se descuenta de la caja.`)) return;
@@ -522,7 +537,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
             </button>
           )}
           {taquilla && (
-            <button className="cc-btn-secundario tq-caja-accion" onClick={() => setVerHistorial(true)} title="Cierres anteriores, lo entregado, las transferencias confirmadas y los ingresos y egresos">
+            <button className="cc-btn-secundario tq-caja-accion" onClick={() => setHistorial({ pestana: "movimientos", n: 0 })} title="Cierres anteriores, lo entregado, las transferencias confirmadas y los ingresos y egresos">
               <History size={14} /> Historial
             </button>
           )}
@@ -638,7 +653,7 @@ export function TaquillaPage({ numero = 1 }: { numero?: NumeroTaquilla }) {
           </div>
         </Modal>
       )}
-      {verHistorial && <HistorialTaquilla nombre={taquilla?.caja.nombre ?? `Taquilla ${numero}`} onCerrar={() => setVerHistorial(false)} />}
+      {historial && <HistorialTaquilla key={historial.n} inicial={historial.pestana} nombre={taquilla?.caja.nombre ?? `Taquilla ${numero}`} onCerrar={() => setHistorial(null)} />}
       {verMedio && taquilla && <PagosPorMedio medio={verMedio} taquilla={taquilla} onVer={setDetalle} onCerrar={() => setVerMedio(null)} />}
       {grupoVisto && (
         <Modal titulo={`${grupoVisto.lista[0]!.cliente_nombre} · ${grupoVisto.lista.length} transferencias por pagar`} ancho="ancho" onCerrar={() => setGrupoAbierto(null)}>

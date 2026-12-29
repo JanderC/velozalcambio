@@ -1,12 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Maximize2, Minus, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { asistenteApi, type EstadoAsistente } from "../../api/asistente.api";
 import { ApiError } from "../../api/client";
+import { useTaquillas } from "../../hooks/useTaquillas";
 import type { EstadoAvatar } from "./avatar3d";
 import Chat, { type Entrante } from "./Chat";
 import { alTocar, listaParaAyudar, marcarSaludo, presentacion, saludo, saludoPendiente } from "./mensajes";
 import { callar, hablar, puedeHablar } from "./voz";
+import { AYUDA, interpretarOrden } from "./navegacion";
 import "./asistente.css";
 
 // El 3D pesa: se descarga aparte, y solo cuando el servidor ya dijo que este usuario la ve
@@ -69,8 +71,11 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
   const [hablando, setHablando] = useState(false);
   const [silencio, setSilencio] = useState(() => memoria.getItem("sofia:silencio") === "1");
   const [pequena, setPequena] = useState(() => memoria.getItem("sofia:pequena") === "1");
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const taquillas = useTaquillas();
   // En WhatsApp esa esquina tiene la lista de chats: ahí se hace a un lado
-  const enChats = useLocation().pathname.startsWith("/whatsapp");
+  const enChats = pathname.startsWith("/whatsapp");
   const chica = pequena || enChats;
 
   const silencioRef = useRef(silencio);
@@ -100,7 +105,8 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
   }, []);
 
   const decir = useCallback(
-    (texto: string, entregar?: () => void) => {
+    // breve: un aviso de paso («Listo: Confirmaciones»), que no se quede tapando la ventana
+    (texto: string, entregar?: () => void, breve = false) => {
       // con el chat abierto, lo que tenga que decir lo dice ahí
       if (abiertaRef.current) {
         decirEnChat(texto);
@@ -113,7 +119,7 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
       setGlobo(texto);
       if (silencioRef.current || !puedeHablar()) {
         entregado();
-        esconderEn(6000 + texto.length * 60);
+        esconderEn(breve ? 2500 : 6000 + texto.length * 60);
         return;
       }
       const sonar = () => {
@@ -125,7 +131,7 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
           },
           alTerminar: () => {
             setHablando(false);
-            esconderEn(7000);
+            esconderEn(breve ? 1200 : 7000);
           },
           alBloquear: () => {
             setHablando(false);
@@ -140,6 +146,12 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
     },
     [decirEnChat, entregado, esconderEn, interrumpir]
   );
+
+  // Al irse a una ventana el chat se esconde y calla lo que sonaba: el aviso se dice justo después
+  const [anuncio, setAnuncio] = useState<{ texto: string } | null>(null);
+  useEffect(() => {
+    if (anuncio) decir(anuncio.texto, undefined, true);
+  }, [anuncio, decir]);
 
   useEffect(() => {
     const alTocarLaPagina = (e: Event) => {
@@ -226,6 +238,30 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
     setGlobo(null);
   }
 
+  /** «Llévame a…»: se hace aquí mismo, sin IA y al instante. null = no era una orden de ir a un sitio. */
+  function ordenar(texto: string, continua: boolean) {
+    const orden = interpretarOrden(texto, { ruta: pathname, taquillas: taquillas.filter((t) => t.activo) });
+    if (!orden) return null;
+    if (orden.tipo === "ayuda") return { respuesta: AYUDA, cierra: false };
+    if (orden.tipo === "cerrar") {
+      cerrarChat();
+      return { respuesta: "Aquí quedo.", cierra: true };
+    }
+    let respuesta = "Listo, volví atrás.";
+    if (orden.tipo === "ir") {
+      navigate(orden.ruta, { state: { pedido: orden.pedido }, replace: orden.ruta === pathname });
+      respuesta = `Listo: ${orden.nombre}${orden.pedido.buscar ? `, buscando «${orden.pedido.buscar}»` : ""}.`;
+    } else if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1);
+    else navigate("/");
+    // el chat se quita para dejar ver la ventana; en computador y con conversación continua se queda escuchando
+    const cierra = !continua || window.matchMedia("(max-width: 768px)").matches;
+    if (cierra) {
+      cerrarChat();
+      setAnuncio({ texto: respuesta });
+    }
+    return { respuesta, cierra };
+  }
+
   return (
     <aside className={`sofia${abierta ? " abierta" : chica ? " chica" : ""}${hablando ? " hablando" : ""}`} aria-label={`Asistente ${info.nombre}`}>
       <div className="sofia-cuerpo">
@@ -275,7 +311,7 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
           </button>
         </div>
       )}
-      {usada && <Chat info={info} abierto={abierta} silencio={silencio} entrante={entrante} onSilencio={alternarSilencio} onCerrar={cerrarChat} onEstado={setEnChat} />}
+      {usada && <Chat info={info} abierto={abierta} silencio={silencio} entrante={entrante} onSilencio={alternarSilencio} onCerrar={cerrarChat} onEstado={setEnChat} onOrden={ordenar} />}
     </aside>
   );
 }

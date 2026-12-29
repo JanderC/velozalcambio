@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Header } from "../../components/common/Header";
+import { usePedido } from "../../hooks/usePedido";
 import { CapitalConsolidadoView } from "./CapitalConsolidadoView";
 import { MovimientosCajaView } from "./MovimientosCajaView";
 import { MovimientosCCView } from "./MovimientosCCView";
@@ -12,6 +13,8 @@ type Tab = "frecuentes" | "capital" | "caja" | "cuenta-corriente" | "estado-cuen
 
 export function ReportesPage() {
   const [tab, setTab] = useState<Tab>("frecuentes");
+  // Sofía puede llevar directo a una pestaña
+  usePedido(({ ver }) => ver && setTab(ver as Tab));
 
   return (
     <div className="reportes-page">
