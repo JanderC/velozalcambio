@@ -175,6 +175,14 @@ const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolea
   // Bancolombia: pesos que salen por Bancolombia, sin tasa: el monto va directo
   { codigo: "COP", texto: "Bancolombia", referencia: () => "Bancolombia", sinTasa: true },
 ];
+// La referencia que viene puesta es la más usada con la persona. Si es la de un botón escrita a la antigua ("Venta de zelle",
+// "Venta de bss"), entra como la escribe el botón ("Zelle", "Bolívares"): lo que se ve marcado y la referencia dicen lo mismo.
+const OTROS_NOMBRES: Record<string, string[]> = { Bolívares: ["bs", "bss", "ves", "bolivar"], Dólares: ["dolar", "usd"], Pesos: ["peso", "cop"] };
+function comoAtajo(referencia: string) {
+  const dicho = textoLlano(referencia).replace(/^venta (de )?/, "").replace(/\.$/, "");
+  const atajo = ATAJOS_MONEDA.find((a) => [textoLlano(a.texto), ...(OTROS_NOMBRES[a.texto] ?? [])].includes(dicho));
+  return atajo ? atajo.referencia(false) : referencia;
+}
 const NOMBRE_MONEDA: Record<string, string> = { VES: "bolívares", USD: "dólares", USDT: "USDT", EUR: "euros", COP: "pesos" };
 // la referencia que pone el botón Abono: "Abono" o "Abono en dólares" (se cambia sola al elegir otra moneda)
 const REFERENCIA_ABONO = /^abono( en [a-záéíóú]+| por bancolombia)?$/i;
@@ -2100,7 +2108,7 @@ function FilaNueva({
 
   // La referencia más usada con esta persona y la tasa de la cuenta vienen puestas: solo se llenan casilleros vacíos
   const tasaPuesta = recientes.tasaHabitual ? formatearMonto(recientes.tasaHabitual) : "";
-  const referenciaPuesta = enConfirmaciones ? "" : (recientes.referenciaFrecuente ?? "");
+  const referenciaPuesta = enConfirmaciones ? "" : comoAtajo(recientes.referenciaFrecuente ?? "");
   useEffect(() => {
     setTasa((t) => (t.trim() || esPorcentaje || enCobro ? t : tasaPuesta));
     setReferencia((r) => {
