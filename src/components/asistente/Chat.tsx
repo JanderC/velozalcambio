@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { Check, Mic, SendHorizontal, Square, SquarePen, Volume2, VolumeX, X } from "lucide-react";
+import { Check, Mic, Minus, SendHorizontal, Square, SquarePen, Volume2, VolumeX, X } from "lucide-react";
 import { asistenteApi, type BorradorSofia, type EstadoAsistente } from "../../api/asistente.api";
 import { ApiError } from "../../api/client";
 import type { EstadoAvatar } from "./avatar3d";
@@ -40,12 +40,13 @@ interface Props {
   entrante: Entrante | null;
   onSilencio(): void;
   onCerrar(): void;
+  onMinimizar(): void;
   onEstado(estado: EstadoAvatar): void;
   /** «Llévame a…» se atiende sin IA. null = no era eso y sigue a la IA. */
   onOrden(texto: string, continua: boolean): { respuesta: string; cierra: boolean } | null;
 }
 
-export default function Chat({ info, abierto, silencio, entrante, onSilencio, onCerrar, onEstado, onOrden }: Props) {
+export default function Chat({ info, abierto, silencio, entrante, onSilencio, onCerrar, onMinimizar, onEstado, onOrden }: Props) {
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [entrada, setEntrada] = useState("");
   const [ocupada, setOcupada] = useState(false);
@@ -309,6 +310,9 @@ export default function Chat({ info, abierto, silencio, entrante, onSilencio, on
         </button>
         <button type="button" onClick={empezarDeNuevo} title="Conversación nueva" aria-label="Conversación nueva">
           <SquarePen size={17} />
+        </button>
+        <button type="button" onClick={onMinimizar} title="Minimizar" aria-label="Minimizar">
+          <Minus size={18} />
         </button>
         <button type="button" onClick={onCerrar} title="Cerrar" aria-label="Cerrar el chat">
           <X size={18} />

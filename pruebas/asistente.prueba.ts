@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { destinos, interpretarOrden } from "../src/components/asistente/navegacion.ts";
 import { cortarFrases, elegirVoz, hablable, pronunciar, separarFrases } from "../src/components/asistente/voz.ts";
 import { leerEventos } from "../src/components/asistente/sse.ts";
-import { alTocar, fechaBogota, marcarSaludo, momentoDe, presentacion, saludo, saludoPendiente, sinIa } from "../src/components/asistente/mensajes.ts";
+import { alTocar, animo, RECADO_CRISTY, fechaBogota, marcarSaludo, momentoDe, presentacion, saludo, saludoPendiente, sinIa } from "../src/components/asistente/mensajes.ts";
 
 const dicho = (t: string) => pronunciar(hablable(t));
 
@@ -110,6 +110,22 @@ describe("el chat", () => {
     for (let i = 0; i < 4; i++) {
       assert.doesNotMatch(sinIa("David", i), /api|clave|key|configur|servidor|anotado|hecho|listo,/i);
     }
+  });
+});
+
+describe("el botoncito del corazón", () => {
+  test("va rotando los ánimos sin repetirlos seguidos", () => {
+    const dichos = Array.from({ length: 14 }, (_, vez) => animo("David", vez, 0.5));
+    assert.equal(new Set(dichos).size, 14);
+    assert.equal(animo("David", 14, 0.5), dichos[0]);
+    for (const d of dichos) assert.ok(!/\d/.test(d) && !d.includes("Cristy"), d);
+  });
+
+  test("el recado de Cristy sale muy de vez en cuando", () => {
+    assert.equal(animo("David", 0, 0), RECADO_CRISTY);
+    assert.equal(animo("David", 3, 0.019), RECADO_CRISTY);
+    assert.notEqual(animo("David", 3, 0.02), RECADO_CRISTY);
+    assert.notEqual(animo("David", 3, 0.99), RECADO_CRISTY);
   });
 });
 

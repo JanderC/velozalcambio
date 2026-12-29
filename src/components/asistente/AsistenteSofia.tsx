@@ -1,12 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Maximize2, Minus, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { Heart, Maximize2, Minus, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { asistenteApi, type EstadoAsistente } from "../../api/asistente.api";
 import { ApiError } from "../../api/client";
 import { useTaquillas } from "../../hooks/useTaquillas";
 import type { EstadoAvatar } from "./avatar3d";
 import Chat, { type Entrante } from "./Chat";
-import { alTocar, listaParaAyudar, marcarSaludo, presentacion, saludo, saludoPendiente } from "./mensajes";
+import { alTocar, animo, listaParaAyudar, marcarSaludo, presentacion, saludo, saludoPendiente } from "./mensajes";
 import { callar, hablar, puedeHablar } from "./voz";
 import { AYUDA, interpretarOrden } from "./navegacion";
 import "./asistente.css";
@@ -85,6 +85,7 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
   const saludando = useRef("");
   const relojGlobo = useRef<ReturnType<typeof setTimeout>>();
   const toques = useRef(0);
+  const animos = useRef(Math.floor(Math.random() * 1000)); // empieza en cualquiera y va rotando
   const abiertaRef = useRef(abierta);
   abiertaRef.current = abierta;
   const entrantes = useRef(0);
@@ -217,6 +218,11 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
     setAbierta(false);
     interrumpir();
   }
+  // el «−» del chat: lo quita y la deja pequeña en la esquina
+  function minimizar() {
+    cerrarChat();
+    ponerPequena(true);
+  }
   function tocarPersonaje() {
     if (abierta) return interrumpir();
     abrirChat();
@@ -274,6 +280,9 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
         {!chica && !abierta && <span className="sofia-nombre">{info.nombre}</span>}
         {!abierta && (
           <div className="sofia-botones">
+            <button type="button" className="sofia-animo" onClick={() => decir(animo(info.trato, animos.current++, Math.random()))} title="Dime algo bonito" aria-label="Dime algo bonito">
+              <Heart size={14} />
+            </button>
             <button type="button" className={silencio ? "silencio" : ""} onClick={alternarSilencio} aria-pressed={silencio} title={silencio ? "Activar la voz" : "Silenciar"} aria-label={silencio ? "Activar la voz" : "Silenciar"}>
               {silencio ? <VolumeX size={15} /> : <Volume2 size={15} />}
             </button>
@@ -311,7 +320,7 @@ function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuari
           </button>
         </div>
       )}
-      {usada && <Chat info={info} abierto={abierta} silencio={silencio} entrante={entrante} onSilencio={alternarSilencio} onCerrar={cerrarChat} onEstado={setEnChat} onOrden={ordenar} />}
+      {usada && <Chat info={info} abierto={abierta} silencio={silencio} entrante={entrante} onSilencio={alternarSilencio} onCerrar={cerrarChat} onMinimizar={minimizar} onEstado={setEnChat} onOrden={ordenar} />}
     </aside>
   );
 }

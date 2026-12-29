@@ -50,6 +50,29 @@ const AL_TOCAR: ((trato: string) => string)[] = [
 
 export const alTocar = (trato: string, vez: number) => AL_TOCAR[vez % AL_TOCAR.length]!(trato);
 
+// El botoncito del corazón: algo bonito cada vez que lo tocan
+const ANIMOS: ((trato: string) => string)[] = [
+  (t) => `Vas muy bien, ${t}. Sigue así.`,
+  (t) => `Tú puedes con esto, ${t}, y con mucho más.`,
+  () => "Cada cuenta que cuadras es un paso adelante.",
+  (t) => `Tu esfuerzo se nota, ${t}.`,
+  () => "Hoy van a pasar cosas buenas. Ya vas a ver.",
+  (t) => `Confío en ti, ${t}.`,
+  () => "Respira hondo: lo estás haciendo muy bien.",
+  () => "Lo que hoy cuesta, mañana se agradece.",
+  (t) => `Gracias por no rendirte, ${t}.`,
+  () => "Tu trabajo le resuelve el día a mucha gente.",
+  () => "Sonríe: ya has sacado adelante días más difíciles.",
+  (t) => `Que nada te robe la calma, ${t}. Todo tiene solución.`,
+  () => "Paso a paso se construye algo grande, y vas muy adelante.",
+  (t) => `Te ganaste un cafecito, ${t}.`,
+];
+export const RECADO_CRISTY = "¡Cuidado, que Cristy no se encuentre estresada con las cuentas!";
+const UNA_DE_CADA = 50; // el recado casi nunca sale: más o menos una de cada 50 veces
+
+/** `vez` va rotando los ánimos (no se repite hasta pasar por todos); `azar`, de 0 a 1, decide si toca el recado. */
+export const animo = (trato: string, vez: number, azar: number) => (azar < 1 / UNA_DE_CADA ? RECADO_CRISTY : ANIMOS[vez % ANIMOS.length]!(trato));
+
 // Lo que contesta en el chat mientras todavía no puede conversar (sin avisos técnicos, y sin prometer lo que no hizo)
 const SIN_IA: ((trato: string) => string)[] = [
   (t) => `Todavía estoy aprendiendo el negocio, ${t}. Muy pronto vas a poder pedirme eso.`,

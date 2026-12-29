@@ -16,6 +16,8 @@
 .sofia-botones button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid #e2e8f0; border-radius: 50%; background: white; color: var(--color-navy); cursor: pointer; box-shadow: 0 3px 10px rgba(11, 14, 19, 0.22); }
 .sofia-botones button:hover { background: #fdf6d8; }
 .sofia-botones button.silencio { border-color: #fecaca; background: #fee2e2; color: #b91c1c; }
+/* el corazón va encima del de sonido, sin mover los demás */
+.sofia-botones button.sofia-animo { position: absolute; bottom: calc(100% + 5px); left: 0; color: #e11d48; }
 .sofia.chica .sofia-botones { top: -12px; left: calc(100% - 12px); }
 .sofia.chica .sofia-botones button { width: 24px; height: 24px; }
 
@@ -33,7 +35,7 @@
   .sofia { --sofia-lado: 84px; left: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); flex-direction: column-reverse; align-items: flex-start; gap: 14px; }
   .sofia.chica { --sofia-lado: 48px; }
   .sofia-botones button { width: 26px; height: 26px; }
-  .sofia-globo { max-width: min(310px, calc(100vw - 24px)); margin-bottom: 0; }
+  .sofia-globo { max-width: min(310px, calc(100vw - 24px)); margin-bottom: 32px; } /* deja ver el corazón */
   .sofia-globo p { font-size: 0.86rem; }
   /* en Cuentas Corrientes el botón de «Nuevo movimiento» ocupa todo el borde de abajo */
   body:has(.cc-fab) .sofia { bottom: calc(86px + env(safe-area-inset-bottom)); }
