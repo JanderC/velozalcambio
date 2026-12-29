@@ -1,0 +1,42 @@
+/* La asistente de los dueños: abajo a la izquierda (la derecha es de WhatsApp). Por debajo de las ventanas y modales. */
+.sofia { --sofia-lado: 128px; position: fixed; left: 18px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 45; display: flex; align-items: flex-end; gap: 22px; pointer-events: none; font-family: "Inter", system-ui, sans-serif; }
+.sofia.chica { --sofia-lado: 56px; }
+
+.sofia-cuerpo { position: relative; flex: none; width: var(--sofia-lado); height: var(--sofia-lado); pointer-events: auto; }
+.sofia-avatar { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 3px solid var(--color-gold); border-radius: 50%; cursor: pointer; background: radial-gradient(circle at 50% 26%, #3a6aa3 0%, var(--color-navy) 42%, var(--color-navy-dark) 100%); box-shadow: 0 10px 28px rgba(11, 14, 19, 0.38); transition: transform 0.15s; }
+.sofia-avatar:hover { transform: scale(1.04); }
+.sofia button:focus-visible { outline: 3px solid var(--color-accent-blue); outline-offset: 2px; }
+.sofia-lienzo { display: block; width: 100%; height: 100%; }
+.sofia-letra { display: grid; place-items: center; width: 100%; height: 100%; color: var(--color-gold); font-size: calc(var(--sofia-lado) * 0.42); font-weight: 800; }
+.sofia-halo { position: absolute; inset: -7px; border: 2px solid rgba(244, 215, 81, 0.5); border-radius: 50%; animation: sofia-respira 3.6s ease-in-out infinite; }
+.sofia.hablando .sofia-halo { border-color: var(--color-gold); animation: sofia-onda 1.3s ease-out infinite; }
+.sofia-nombre { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 2px 11px; border-radius: 999px; background: var(--color-gold); color: var(--color-navy-dark); font-size: 0.72rem; font-weight: 800; white-space: nowrap; pointer-events: none; box-shadow: 0 3px 8px rgba(11, 14, 19, 0.3); }
+
+.sofia-botones { position: absolute; top: -8px; left: calc(100% - 14px); display: flex; flex-direction: column; gap: 5px; }
+.sofia-botones button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid #e2e8f0; border-radius: 50%; background: white; color: var(--color-navy); cursor: pointer; box-shadow: 0 3px 10px rgba(11, 14, 19, 0.22); }
+.sofia-botones button:hover { background: #fdf6d8; }
+.sofia-botones button.silencio { border-color: #fecaca; background: #fee2e2; color: #b91c1c; }
+.sofia.chica .sofia-botones { top: -12px; left: calc(100% - 12px); }
+.sofia.chica .sofia-botones button { width: 24px; height: 24px; }
+
+.sofia-globo { position: relative; max-width: 310px; margin-bottom: 26px; padding: 13px 34px 13px 15px; border-top: 3px solid var(--color-gold); border-radius: 16px 16px 16px 4px; background: white; color: #111827; box-shadow: 0 16px 40px rgba(11, 14, 19, 0.24); pointer-events: auto; animation: sofia-entrar 0.28s ease-out; }
+.sofia-globo p { margin: 0; font-size: 0.92rem; line-height: 1.5; }
+.sofia-globo button { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%; background: transparent; color: #64748b; cursor: pointer; }
+.sofia-globo button:hover { background: #f1f5f9; }
+
+@keyframes sofia-respira { 50% { transform: scale(1.04); opacity: 0.5; } }
+@keyframes sofia-onda { from { transform: scale(0.98); opacity: 1; } to { transform: scale(1.14); opacity: 0; } }
+@keyframes sofia-entrar { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+
+@media (max-width: 768px) {
+  /* en el teléfono el mensaje va encima de ella, para no chocar con el botón de WhatsApp */
+  .sofia { --sofia-lado: 84px; left: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); flex-direction: column-reverse; align-items: flex-start; gap: 14px; }
+  .sofia.chica { --sofia-lado: 48px; }
+  .sofia-botones button { width: 26px; height: 26px; }
+  .sofia-globo { max-width: min(310px, calc(100vw - 24px)); margin-bottom: 0; }
+  .sofia-globo p { font-size: 0.86rem; }
+  /* en Cuentas Corrientes el botón de «Nuevo movimiento» ocupa todo el borde de abajo */
+  body:has(.cc-fab) .sofia { bottom: calc(86px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .sofia-halo, .sofia-globo { animation: none !important; } }
+@media print { .sofia { display: none; } }
