@@ -161,8 +161,6 @@ export function crearHablante({ alEmpezar, alTerminar, alCortar, alBloquear }: A
     const u = new SpeechSynthesisUtterance(frase);
     if (voz) u.voice = voz;
     u.lang = voz?.lang ?? "es-CO";
-    u.rate = 1.02;
-    u.pitch = 1.05;
     const seguir = () => {
       if (sonando !== u) return;
       clearTimeout(reloj);
