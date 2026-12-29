@@ -147,7 +147,10 @@ a.cc-caja:hover { box-shadow: 0 6px 20px rgba(0,0,0,0.14); }
 .cc-nueva { margin-top: 16px; background: #f7f9fc; border: 1px solid #dfe5ee; border-radius: 10px; padding: 14px; }
 .cc-nueva-titulo { font-weight: 700; font-size: 0.82rem; color: var(--color-navy-dark); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px; }
 /* Dos renglones: qué es (fecha, referencia, suma/abono) y la cuenta (cantidad x tasa = monto) */
-.cc-nueva-campos { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto minmax(0, 0.7fr) auto minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+/* La tasa y el monto nunca quedan más angostos que lo que llevan (Tasa · Comisión % · Dividir ÷, la cifra): así no se montan */
+.cc-nueva-campos { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto minmax(min-content, 0.7fr) auto minmax(min-content, 1fr) auto; gap: 10px; align-items: start; }
+.cc-nueva-campos input:not([type="checkbox"]) { width: 100%; }
+.cc-nueva-campos .td-marca { white-space: normal; }
 .cc-c-fecha { grid-column: 1; }
 .cc-c-ref { grid-column: 2 / 6; }
 .cc-c-signo { grid-column: 6 / 8; justify-self: start; }
@@ -315,7 +318,7 @@ label.cc-sin-comision:has(input:checked) { color: #9a3412; font-weight: 600; }
   .cc-hoja-titulo h2 { font-size: 1.05rem; }
   .cc-hoja-saldo strong { font-size: 1.1rem; }
   .cc-operador { display: none; }
-  .cc-nueva-campos { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); }
+  .cc-nueva-campos { grid-template-columns: minmax(0, 1.2fr) minmax(min-content, 0.8fr); }
   .cc-c-fecha, .cc-c-ref, .cc-c-signo, .cc-c-num.monto, .cc-nueva .cc-guardar { grid-column: 1 / -1; }
   .cc-c-num:not(.corto):not(.monto) { grid-column: 1; }
   .cc-c-num.corto { grid-column: 2; }
@@ -421,7 +424,7 @@ label.cc-sin-comision:has(input:checked) { color: #9a3412; font-weight: 600; }
   .cc-nueva label.cc-leer-comprobante { padding: 10px 12px; font-size: 0.86rem; }
   .cc-lista { overflow: visible; }
   .cc-cerrar-panel { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: none; border-radius: 50%; background: #eef0f4; color: #374151; cursor: pointer; }
-  .cc-nueva-campos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: end; }
+  .cc-nueva-campos { grid-template-columns: minmax(0, 1fr) minmax(min-content, 1fr); gap: 12px; align-items: end; }
   .cc-nueva label { font-size: 0.82rem; }
   .cc-nueva input, .cc-nueva select, .cc-modal input, .cc-modal select { font-size: 16px; padding: 12px; }
   .cc-nueva label.cc-check input { padding: 0; width: 20px; height: 20px; }
@@ -439,7 +442,7 @@ label.cc-sin-comision:has(input:checked) { color: #9a3412; font-weight: 600; }
   .cc-resultado { padding: 12px; font-size: 1.1rem; }
   .cc-modo-tasa { height: auto; }
   .cc-recientes button { padding: 9px 16px; font-size: 0.95rem; }
-  .cc-modo-tasa button { padding: 3px 8px; font-size: 0.78rem; }
+  .cc-modo-tasa button { padding: 3px 6px; font-size: 0.78rem; }
   .cc-form-acciones button { flex: 1; padding: 13px; }
 }
 
@@ -890,6 +893,21 @@ label.cc-sin-comision:has(input:checked) { color: #9a3412; font-weight: 600; }
 .cc-nueva-campos.abono .cc-c-num.monto { grid-column: 5 / 7; grid-row: 2; }
 @media (max-width: 860px) {
   .cc-nueva-campos.abono .cc-c-persona, .cc-nueva-campos.abono .cc-c-num.monto { grid-column: 1 / -1; grid-row: auto; }
+}
+/* En el computador con la ventana angosta no cabe en renglones: dos columnas, como en la tableta */
+@media (min-width: 861px) {
+  .cc-nueva { container: cc-nueva / inline-size; }
+}
+@container cc-nueva (max-width: 700px) {
+  .cc-operador { display: none; }
+  .cc-nueva-campos { grid-template-columns: minmax(0, 1.2fr) minmax(min-content, 0.8fr); }
+  .cc-c-fecha, .cc-c-ref, .cc-c-signo, .cc-c-persona, .cc-c-destino, .cc-c-mtcn, .cc-c-num.monto, .cc-nueva .cc-guardar,
+  .cc-nueva-campos.abono .cc-c-persona, .cc-nueva-campos.abono .cc-c-num.monto { grid-column: 1 / -1; grid-row: auto; }
+  .cc-c-num:not(.corto):not(.monto) { grid-column: 1; }
+  .cc-c-num.corto { grid-column: 2; }
+  .cc-c-persona { order: 1; }
+  .cc-nueva .cc-guardar { order: 2; margin-top: 0; }
+  .cc-c-signo { margin-top: 0; }
 }
 /* Abono: en qué moneda abonó (si no es la de la cuenta, se convierte) */
 .cc-abono-en { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
