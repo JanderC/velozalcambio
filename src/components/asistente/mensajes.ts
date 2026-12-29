@@ -50,6 +50,16 @@ const AL_TOCAR: ((trato: string) => string)[] = [
 
 export const alTocar = (trato: string, vez: number) => AL_TOCAR[vez % AL_TOCAR.length]!(trato);
 
+// Lo que contesta en el chat mientras todavía no puede conversar (sin avisos técnicos, y sin prometer lo que no hizo)
+const SIN_IA: ((trato: string) => string)[] = [
+  (t) => `Todavía estoy aprendiendo el negocio, ${t}. Muy pronto vas a poder pedirme eso.`,
+  (t) => `Aún no puedo encargarme de eso, ${t}, pero muy pronto sí. Mientras tanto, aquí te acompaño.`,
+  () => "Pronto. Cuando esté lista, me escribes eso mismo y me encargo.",
+  (t) => `Todavía no puedo hacer tareas, ${t}. Falta poco. Respira y toma un poco de agua.`,
+];
+export const sinIa = (trato: string, vez: number) => SIN_IA[vez % SIN_IA.length]!(trato);
+export const listaParaAyudar = (trato: string) => `Aquí estoy, ${trato}. ¿Qué necesitas?`;
+
 // ── Qué saludo toca ──────────────────────────────────────────
 type Memoria = Pick<Storage, "getItem" | "setItem">;
 

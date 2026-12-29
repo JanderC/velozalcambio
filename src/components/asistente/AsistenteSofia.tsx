@@ -1,9 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { Minus, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { Maximize2, Minus, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { asistenteApi, type EstadoAsistente } from "../../api/asistente.api";
 import { ApiError } from "../../api/client";
-import { alTocar, marcarSaludo, presentacion, saludo, saludoPendiente } from "./mensajes";
+import type { EstadoAvatar } from "./avatar3d";
+import Chat, { type Entrante } from "./Chat";
+import { alTocar, listaParaAyudar, marcarSaludo, presentacion, saludo, saludoPendiente } from "./mensajes";
 import { callar, hablar, puedeHablar } from "./voz";
 import "./asistente.css";
 
@@ -50,10 +52,19 @@ export default function AsistenteSofia({ usuarioId }: { usuarioId: number }) {
     };
   }, [usuarioId]);
 
-  return info ? <Sofia key={usuarioId} info={info} usuarioId={usuarioId} /> : null;
+  // al abrir el chat se vuelve a preguntar: pudo quedar conectada sin que se recargara la página
+  const refrescar = useCallback(() => {
+    asistenteApi.estado().then(setInfo, () => {});
+  }, []);
+
+  return info ? <Sofia key={usuarioId} info={info} usuarioId={usuarioId} onRefrescar={refrescar} /> : null;
 }
 
-function Sofia({ info, usuarioId }: { info: EstadoAsistente; usuarioId: number }) {
+function Sofia({ info, usuarioId, onRefrescar }: { info: EstadoAsistente; usuarioId: number; onRefrescar(): void }) {
+  const [abierta, setAbierta] = useState(false);
+  const [usada, setUsada] = useState(false); // el chat se monta al primer toque y luego solo se esconde
+  const [enChat, setEnChat] = useState<EstadoAvatar>("idle");
+  const [entrante, setEntrante] = useState<Entrante | null>(null);
   const [globo, setGlobo] = useState<string | null>(null);
   const [hablando, setHablando] = useState(false);
   const [silencio, setSilencio] = useState(() => memoria.getItem("sofia:silencio") === "1");
@@ -69,6 +80,10 @@ function Sofia({ info, usuarioId }: { info: EstadoAsistente; usuarioId: number }
   const saludando = useRef("");
   const relojGlobo = useRef<ReturnType<typeof setTimeout>>();
   const toques = useRef(0);
+  const abiertaRef = useRef(abierta);
+  abiertaRef.current = abierta;
+  const entrantes = useRef(0);
+  const decirEnChat = useCallback((texto: string, voz = true) => setEntrante({ n: ++entrantes.current, texto, decir: voz }), []);
 
   const entregado = useCallback(() => {
     alEntregar.current?.();
@@ -86,6 +101,12 @@ function Sofia({ info, usuarioId }: { info: EstadoAsistente; usuarioId: number }
 
   const decir = useCallback(
     (texto: string, entregar?: () => void) => {
+      // con el chat abierto, lo que tenga que decir lo dice ahí
+      if (abiertaRef.current) {
+        decirEnChat(texto);
+        entregar?.();
+        return;
+      }
       interrumpir();
       clearTimeout(relojGlobo.current);
       alEntregar.current = entregar ?? null;
@@ -117,7 +138,7 @@ function Sofia({ info, usuarioId }: { info: EstadoAsistente; usuarioId: number }
       if (navigator.userActivation?.hasBeenActive && Date.now() - ultimoToque.current < 120_000) sonar();
       else porDecir.current = sonar;
     },
-    [entregado, esconderEn, interrumpir]
+    [decirEnChat, entregado, esconderEn, interrumpir]
   );
 
   useEffect(() => {
@@ -166,15 +187,27 @@ function Sofia({ info, usuarioId }: { info: EstadoAsistente; usuarioId: number }
     setPequena(si);
     memoria.setItem("sofia:pequena", si ? "1" : "0");
   }
+  function abrirChat() {
+    // lo que estaba en el globo o esperando a sonar pasa al chat; la primera vez, además, te recibe
+    const pendiente = !!porDecir.current;
+    const primero = globo ?? (usada ? null : info.configured ? listaParaAyudar(info.trato) : alTocar(info.trato, toques.current++));
+    porDecir.current = null;
+    clearTimeout(relojGlobo.current);
+    entregado();
+    setGlobo(null);
+    setUsada(true);
+    setAbierta(true);
+    // si ya se estaba oyendo, no se repite en voz alta
+    if (primero) decirEnChat(primero, !hablando && (pendiente || !globo));
+    onRefrescar();
+  }
+  function cerrarChat() {
+    setAbierta(false);
+    interrumpir();
+  }
   function tocarPersonaje() {
-    if (pequena && !enChats) ponerPequena(false);
-    if (porDecir.current) return porDecir.current();
-    if (pequena && !enChats) return;
-    if (hablando) {
-      interrumpir();
-      return esconderEn(3000);
-    }
-    decir(alTocar(info.trato, toques.current++));
+    if (abierta) return interrumpir();
+    abrirChat();
   }
   function alternarSilencio() {
     const si = !silencio;
@@ -194,40 +227,47 @@ function Sofia({ info, usuarioId }: { info: EstadoAsistente; usuarioId: number }
   }
 
   return (
-    <aside className={`sofia${chica ? " chica" : ""}${hablando ? " hablando" : ""}`} aria-label={`Asistente ${info.nombre}`}>
+    <aside className={`sofia${abierta ? " abierta" : chica ? " chica" : ""}${hablando ? " hablando" : ""}`} aria-label={`Asistente ${info.nombre}`}>
       <div className="sofia-cuerpo">
         <span className="sofia-halo" aria-hidden="true" />
-        <button type="button" className="sofia-avatar" onClick={tocarPersonaje} title={info.nombre} aria-label={`Hablar con ${info.nombre}`}>
+        <button type="button" className="sofia-avatar" onClick={tocarPersonaje} title={info.nombre} aria-label={abierta ? info.nombre : `Abrir el chat con ${info.nombre}`}>
           <Suspense fallback={<span className="sofia-letra">{info.nombre[0]}</span>}>
-            <Personaje estado={hablando ? "hablando" : "idle"} inicial={info.nombre[0] ?? ""} />
+            <Personaje estado={hablando ? "hablando" : abierta ? enChat : "idle"} inicial={info.nombre[0] ?? ""} />
           </Suspense>
         </button>
-        {!chica && <span className="sofia-nombre">{info.nombre}</span>}
-        <div className="sofia-botones">
-          <button type="button" className={silencio ? "silencio" : ""} onClick={alternarSilencio} aria-pressed={silencio} title={silencio ? "Activar la voz" : "Silenciar"} aria-label={silencio ? "Activar la voz" : "Silenciar"}>
-            {silencio ? <VolumeX size={15} /> : <Volume2 size={15} />}
-          </button>
-          {!chica && (
-            <>
-              <button type="button" onClick={() => decir(presentacion(info.nombre, info.trato))} title="Que se presente otra vez" aria-label="Que se presente otra vez">
-                <RotateCcw size={14} />
+        {!chica && !abierta && <span className="sofia-nombre">{info.nombre}</span>}
+        {!abierta && (
+          <div className="sofia-botones">
+            <button type="button" className={silencio ? "silencio" : ""} onClick={alternarSilencio} aria-pressed={silencio} title={silencio ? "Activar la voz" : "Silenciar"} aria-label={silencio ? "Activar la voz" : "Silenciar"}>
+              {silencio ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+            {!chica && (
+              <>
+                <button type="button" onClick={() => decir(presentacion(info.nombre, info.trato))} title="Que se presente otra vez" aria-label="Que se presente otra vez">
+                  <RotateCcw size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    cerrarGlobo();
+                    ponerPequena(true);
+                  }}
+                  title="Hacerla pequeña"
+                  aria-label="Hacerla pequeña"
+                >
+                  <Minus size={15} />
+                </button>
+              </>
+            )}
+            {pequena && !enChats && (
+              <button type="button" onClick={() => ponerPequena(false)} title="Hacerla grande" aria-label="Hacerla grande">
+                <Maximize2 size={13} />
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  cerrarGlobo();
-                  ponerPequena(true);
-                }}
-                title="Hacerla pequeña"
-                aria-label="Hacerla pequeña"
-              >
-                <Minus size={15} />
-              </button>
-            </>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
-      {globo && (
+      {globo && !abierta && (
         <div className="sofia-globo" role="status">
           <p>{globo}</p>
           <button type="button" onClick={cerrarGlobo} aria-label="Cerrar el mensaje">
@@ -235,6 +275,7 @@ function Sofia({ info, usuarioId }: { info: EstadoAsistente; usuarioId: number }
           </button>
         </div>
       )}
+      {usada && <Chat info={info} abierto={abierta} silencio={silencio} entrante={entrante} onSilencio={alternarSilencio} onCerrar={cerrarChat} onEstado={setEnChat} />}
     </aside>
   );
 }

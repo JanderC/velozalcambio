@@ -94,9 +94,23 @@ export function elegirVoz<V extends { name: string; lang: string }>(voces: V[]):
 // Chrome carga las voces aparte: pedirlas ya deja la lista lista para el primer saludo
 if (puedeHablar()) w!.speechSynthesis.getVoices();
 
+/** Lo que ya son frases completas y lo que todavía se está escribiendo. */
+export function separarFrases(texto: string): { listas: string; resto: string } {
+  let corte = 0;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i]!;
+    // "1. Ana" es un número de lista, no el final de una frase
+    const esLista = c === "." && /(^|\n)\s*\d{1,2}$/.test(texto.slice(0, i));
+    if (c === "\n" || (/[.!?…]/.test(c) && /\s/.test(texto[i + 1] ?? "") && !esLista)) corte = i + 1;
+  }
+  return { listas: texto.slice(0, corte), resto: texto.slice(corte) };
+}
+
 interface AvisosDeVoz {
   alEmpezar?: () => void;
   alTerminar?: () => void;
+  /** Se la interrumpió antes de terminar. */
+  alCortar?: () => void;
   /** El navegador no deja hablar sin que la persona haya tocado la página. */
   alBloquear?: () => void;
 }
@@ -104,30 +118,46 @@ interface AvisosDeVoz {
 // La que está sonando: se guarda para que Chrome no la descarte y nunca avise que terminó
 let sonando: SpeechSynthesisUtterance | null = null;
 let reloj: ReturnType<typeof setTimeout> | undefined;
+let turno = 0; // cada vez que se la calla, lo que venía hablando queda sin efecto
+let alInterrumpir: (() => void) | null = null;
 
 export function callar() {
+  turno++;
   sonando = null;
   clearTimeout(reloj);
   if (puedeHablar()) w!.speechSynthesis.cancel();
+  const avisar = alInterrumpir;
+  alInterrumpir = null;
+  avisar?.();
 }
 
-/** Dice un texto. Lo que estuviera sonando se corta. */
-export function hablar(texto: string, { alEmpezar, alTerminar, alBloquear }: AvisosDeVoz = {}) {
+/** Habla un texto que va llegando: dice cada frase en cuanto está completa. Lo que estuviera sonando se corta. */
+export function crearHablante({ alEmpezar, alTerminar, alCortar, alBloquear }: AvisosDeVoz = {}) {
   callar();
-  const cola = cortarFrases(pronunciar(hablable(texto)));
-  if (!puedeHablar() || !cola.length) {
-    alTerminar?.();
-    return;
-  }
-  const voz = elegirVoz(w!.speechSynthesis.getVoices());
+  const mio = turno;
+  alInterrumpir = alCortar ?? null;
+  const cola: string[] = [];
+  let pendiente = "";
+  let ocupada = false;
+  let cerrado = false;
   let empezo = false;
-  const siguiente = (i: number) => {
-    const frase = cola[i];
+  let termino = false;
+  const vivo = () => mio === turno && !termino;
+
+  const terminar = () => {
+    if (!vivo()) return;
+    termino = true;
+    alInterrumpir = null;
+    alTerminar?.();
+  };
+  const siguiente = () => {
+    if (!vivo() || ocupada) return;
+    const frase = cola.shift();
     if (frase === undefined) {
-      sonando = null;
-      alTerminar?.();
+      if (cerrado) terminar();
       return;
     }
+    const voz = elegirVoz(w!.speechSynthesis.getVoices());
     const u = new SpeechSynthesisUtterance(frase);
     if (voz) u.voice = voz;
     u.lang = voz?.lang ?? "es-CO";
@@ -136,7 +166,9 @@ export function hablar(texto: string, { alEmpezar, alTerminar, alBloquear }: Avi
     const seguir = () => {
       if (sonando !== u) return;
       clearTimeout(reloj);
-      siguiente(i + 1);
+      sonando = null;
+      ocupada = false;
+      siguiente();
     };
     u.onstart = () => {
       if (sonando === u && !empezo) {
@@ -148,11 +180,13 @@ export function hablar(texto: string, { alEmpezar, alTerminar, alBloquear }: Avi
     u.onerror = (e) => {
       if (sonando !== u) return;
       if (e.error === "not-allowed") {
+        alInterrumpir = null;
         callar();
         alBloquear?.();
       } else seguir();
     };
     sonando = u;
+    ocupada = true;
     // Si el navegador nunca avisa que terminó, no se queda pegada
     reloj = setTimeout(() => {
       if (sonando !== u) return;
@@ -162,5 +196,34 @@ export function hablar(texto: string, { alEmpezar, alTerminar, alBloquear }: Avi
     w!.speechSynthesis.resume();
     w!.speechSynthesis.speak(u);
   };
-  siguiente(0);
+  const encolar = (texto: string) => {
+    if (!puedeHablar()) return;
+    cola.push(...cortarFrases(pronunciar(hablable(texto))));
+    siguiente();
+  };
+
+  return {
+    agregar(fragmento: string) {
+      if (!vivo()) return;
+      pendiente += fragmento;
+      const { listas, resto } = separarFrases(pendiente);
+      pendiente = resto;
+      if (listas) encolar(listas);
+    },
+    /** Ya no llega más texto. */
+    cerrar() {
+      if (!vivo() || cerrado) return;
+      cerrado = true;
+      if (pendiente.trim()) encolar(pendiente);
+      pendiente = "";
+      if (!ocupada && !cola.length) terminar();
+    },
+  };
+}
+
+/** Dice un texto completo. */
+export function hablar(texto: string, avisos: AvisosDeVoz = {}) {
+  const h = crearHablante(avisos);
+  h.agregar(texto);
+  h.cerrar();
 }

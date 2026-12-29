@@ -40,3 +40,76 @@
 }
 @media (prefers-reduced-motion: reduce) { .sofia-halo, .sofia-globo { animation: none !important; } }
 @media print { .sofia { display: none; } }
+
+/* ---------- el chat ---------- */
+.sofia.abierta { --sofia-lado: 52px; display: block; width: 390px; height: min(640px, calc(100dvh - 32px)); z-index: 95; pointer-events: auto; }
+.sofia.abierta .sofia-cuerpo { position: absolute; top: 11px; left: 13px; z-index: 1; }
+.sofia.abierta .sofia-avatar { border-width: 2px; box-shadow: none; }
+.sofia.abierta .sofia-halo { inset: -4px; }
+.sofia-chat { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: #f8fafc; color: #111827; box-shadow: 0 24px 60px rgba(11, 14, 19, 0.34); animation: sofia-entrar 0.22s ease-out; }
+.sofia-chat[hidden] { display: none; }
+.sofia-chat header { flex: none; display: flex; align-items: center; gap: 6px; min-height: 76px; padding: 10px 10px 10px 78px; background: linear-gradient(135deg, var(--color-navy), var(--color-navy-dark)); border-bottom: 3px solid var(--color-gold); color: white; }
+.sofia-chat header div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sofia-chat header strong { font-size: 1.02rem; }
+.sofia-chat header span { color: #cbd5e1; font-size: 0.76rem; }
+.sofia-chat header button { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: none; border-radius: 10px; background: rgba(255, 255, 255, 0.11); color: white; cursor: pointer; }
+.sofia-chat header button:hover { background: rgba(255, 255, 255, 0.22); }
+.sofia-chat header button.silencio { background: #b91c1c; }
+
+.sofia-mensajes { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 14px 12px; }
+.sofia-msj { flex: none; max-width: 88%; padding: 10px 13px; border-radius: 16px; font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
+.sofia-msj.yo { align-self: flex-end; border-bottom-right-radius: 4px; background: var(--color-navy); color: white; white-space: pre-wrap; }
+.sofia-msj.ella { align-self: flex-start; border: 1px solid #e2e8f0; border-bottom-left-radius: 4px; background: white; }
+.sofia-msj.ella:has(.sofia-tarjeta) { align-self: stretch; max-width: 100%; }
+.sofia-linea { display: block; min-height: 0.6em; }
+.sofia-vineta { position: relative; display: block; padding-left: 14px; }
+.sofia-vineta::before { content: "•"; position: absolute; left: 2px; color: #a8860a; font-weight: 800; }
+.sofia-haciendo { display: flex; align-items: center; gap: 7px; margin: 0; color: #64748b; font-size: 0.8rem; }
+.sofia-puntos i { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: #d8b51f; animation: sofia-punto 1s ease-in-out infinite; }
+.sofia-puntos i:nth-child(2) { animation-delay: 0.15s; }
+.sofia-puntos i:nth-child(3) { animation-delay: 0.3s; }
+.sofia-error { margin: 6px 0 0; color: #b91c1c; font-size: 0.82rem; }
+.sofia-separador { align-self: center; margin: 0; color: #94a3b8; font-size: 0.74rem; }
+.sofia-sugerencias { display: flex; flex-wrap: wrap; gap: 6px; }
+.sofia-sugerencias button { padding: 8px 12px; border: 1px solid var(--color-gold); border-radius: 999px; background: white; color: var(--color-navy); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.sofia-sugerencias button:hover { background: #fdf6d8; }
+
+.sofia-tarjeta { margin-top: 8px; padding: 12px; border: 2px solid var(--color-gold); border-radius: 12px; background: #fffdf2; }
+.sofia-tarjeta > strong { display: block; font-size: 0.9rem; line-height: 1.4; }
+.sofia-tarjeta dl { margin: 8px 0 0; }
+.sofia-tarjeta dl div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px dashed #e4d99f; font-size: 0.82rem; }
+.sofia-tarjeta dt { flex: none; color: #64748b; }
+.sofia-tarjeta dd { margin: 0; text-align: right; font-weight: 700; white-space: pre-wrap; }
+.sofia-ojo { margin: 7px 0 0; padding: 6px 9px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 0.8rem; }
+.sofia-decidir { display: flex; gap: 8px; margin-top: 10px; }
+.sofia-decidir button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 1px solid #cbd5e1; border-radius: 10px; background: white; color: #334155; font: inherit; font-size: 0.9rem; font-weight: 800; cursor: pointer; }
+.sofia-decidir button:first-child { flex: 1.6; border-color: #15803d; background: #15803d; color: white; }
+.sofia-decidir button:disabled { opacity: 0.6; cursor: default; }
+.sofia-resultado { margin: 10px 0 0; color: #475569; font-size: 0.83rem; font-weight: 700; }
+.sofia-tarjeta.confirmado { border-color: #16a34a; background: #f0fdf4; }
+.sofia-tarjeta.confirmado .sofia-resultado { color: #15803d; }
+.sofia-tarjeta.error { border-color: #f87171; background: #fef2f2; }
+.sofia-tarjeta.error .sofia-resultado { color: #b91c1c; }
+.sofia-tarjeta.cancelado, .sofia-tarjeta.vencido { border-color: #cbd5e1; background: #f1f5f9; }
+
+.sofia-aviso { flex: none; margin: 0; padding: 8px 14px; background: #fef3c7; color: #92400e; font-size: 0.8rem; }
+.sofia-chat form { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 10px; border-top: 1px solid #e2e8f0; background: white; }
+.sofia-chat textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 110px; padding: 11px 14px; border: 1px solid #cbd5e1; border-radius: 22px; font: inherit; font-size: 0.92rem; line-height: 1.4; resize: none; field-sizing: content; }
+.sofia-chat textarea:focus { border-color: var(--color-accent-blue); outline: 2px solid rgba(0, 127, 201, 0.25); }
+.sofia-chat form button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: var(--color-navy); color: white; cursor: pointer; }
+.sofia-chat form button.sofia-microfono { background: var(--color-gold); color: var(--color-navy-dark); }
+.sofia-chat form button.sofia-microfono.oyendo { background: #dc2626; color: white; animation: sofia-latido 1.1s ease-in-out infinite; }
+.sofia-chat form button:disabled { opacity: 0.45; cursor: default; }
+.sofia-continua { flex: none; display: flex; align-items: center; gap: 7px; padding: 0 14px 10px; background: white; color: #64748b; font-size: 0.74rem; cursor: pointer; }
+
+@keyframes sofia-punto { 50% { opacity: 0.35; transform: translateY(-3px); } }
+@keyframes sofia-latido { 50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0.18); } }
+
+@media (max-width: 768px) {
+  /* en el teléfono el chat es una hoja que sube desde abajo, por encima del botón de WhatsApp */
+  .sofia.abierta, body:has(.cc-fab) .sofia.abierta { left: 0; bottom: 0; width: 100%; height: 86dvh; z-index: 950; }
+  .sofia.abierta .sofia-chat { border-radius: 18px 18px 0 0; }
+  .sofia-chat textarea { font-size: 16px; } /* menos de 16px hace que el teléfono acerque la pantalla */
+  .sofia-continua { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .sofia-chat, .sofia-puntos i, .sofia-chat form button.oyendo { animation: none !important; } }

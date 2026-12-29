@@ -1,8 +1,9 @@
 // Pruebas de la voz y los mensajes de la asistente (sin navegador).   →  npm run test:asistente
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { cortarFrases, elegirVoz, hablable, pronunciar } from "../src/components/asistente/voz.ts";
-import { alTocar, fechaBogota, marcarSaludo, momentoDe, presentacion, saludo, saludoPendiente } from "../src/components/asistente/mensajes.ts";
+import { cortarFrases, elegirVoz, hablable, pronunciar, separarFrases } from "../src/components/asistente/voz.ts";
+import { leerEventos } from "../src/components/asistente/sse.ts";
+import { alTocar, fechaBogota, marcarSaludo, momentoDe, presentacion, saludo, saludoPendiente, sinIa } from "../src/components/asistente/mensajes.ts";
 
 const dicho = (t: string) => pronunciar(hablable(t));
 
@@ -84,5 +85,28 @@ describe("los saludos", () => {
     assert.ok(manana.has("Hola David, que tengas un día productivo."));
     assert.ok(manana.size > 1);
     for (let i = 0; i < 10; i++) assert.doesNotMatch(alTocar("David", i), /\d|\$/);
+  });
+});
+
+describe("el chat", () => {
+  test("mientras la respuesta llega solo dice frases completas, sin partir montos ni listas", () => {
+    assert.deepEqual(separarFrases("Hay 50.000 pesos. Y en dól"), { listas: "Hay 50.000 pesos.", resto: " Y en dól" });
+    assert.deepEqual(separarFrases("Hay 50."), { listas: "", resto: "Hay 50." });
+    assert.deepEqual(separarFrases("Deben:\n1. Ana"), { listas: "Deben:\n", resto: "1. Ana" });
+    assert.deepEqual(separarFrases("¿Cuál? La de"), { listas: "¿Cuál?", resto: " La de" });
+  });
+
+  test("lee los eventos aunque lleguen partidos y pasa por alto los latidos", () => {
+    const a = leerEventos(': sigo aquí\n\nevent: text\ndata: {"delta":"Ho');
+    assert.deepEqual(a.eventos, []);
+    const b = leerEventos(a.resto + 'la"}\n\nevent: done\ndata: {}\n\n');
+    assert.deepEqual(b, { eventos: [{ evento: "text", datos: { delta: "Hola" } }, { evento: "done", datos: {} }], resto: "" });
+    assert.deepEqual(leerEventos("event: text\ndata: {roto\n\n").eventos, []);
+  });
+
+  test("sin IA todavía no promete haber hecho nada ni muestra avisos técnicos", () => {
+    for (let i = 0; i < 4; i++) {
+      assert.doesNotMatch(sinIa("David", i), /api|clave|key|configur|servidor|anotado|hecho|listo,/i);
+    }
   });
 });
