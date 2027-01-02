@@ -41,6 +41,8 @@ export const MODULOS: ModuloConfig[] = [
     icono: CreditCard,
     ruta: "/caja",
     rolesPermitidos: ["ADMIN", "ASESOR", "CAJERO"],
+    // oculto por ahora, a pedido del dueño: para volver a mostrarlo, quitar esta línea
+    oculto: true,
   },
   {
     id: "transacciones",
@@ -50,6 +52,8 @@ export const MODULOS: ModuloConfig[] = [
     icono: ArrowLeftRight,
     ruta: "/transacciones",
     rolesPermitidos: ["ADMIN", "ASESOR", "CAJERO"],
+    // oculto por ahora, a pedido del dueño: para volver a mostrarlo, quitar esta línea
+    oculto: true,
   },
   {
     id: "cierre-caja",
@@ -59,6 +63,8 @@ export const MODULOS: ModuloConfig[] = [
     icono: Lock,
     ruta: "/cierre-caja",
     rolesPermitidos: ["ADMIN", "ASESOR", "CAJERO"],
+    // oculto por ahora, a pedido del dueño: para volver a mostrarlo, quitar esta línea
+    oculto: true,
   },
   {
     id: "cajas",
@@ -77,6 +83,8 @@ export const MODULOS: ModuloConfig[] = [
     icono: Inbox,
     ruta: "/solicitudes",
     rolesPermitidos: ["ADMIN", "ASESOR", "CAJERO"],
+    // oculto por ahora, a pedido del dueño: para volver a mostrarlo, quitar esta línea
+    oculto: true,
   },
   {
     id: "tasas",
