@@ -14,6 +14,7 @@ interface Verificacion {
   datos?: { numero_confirmacion: string | null; monto: string | null };
   bloqueado?: boolean;
   puedeAutorizar?: boolean;
+  puedeMarcarFalso?: boolean;
 }
 
 const QUE_HACER = {
@@ -58,6 +59,32 @@ export function AlertaZelle() {
       .then(() => setAvisos((a) => a.map((x) => (x.id === id && x.v ? { ...x, v: { ...x.v, bloqueado: false, puedeAutorizar: false } } : x))))
       .catch((e) => window.alert(e instanceof Error ? e.message : "No se pudo autorizar."));
   }
+  function marcarFalso(id: number, numero: string) {
+    if (!window.confirm(`¿Marcar el Zelle ${numero} como FALSO? No se podrá guardar, lo suba quien lo suba.`)) return;
+    api
+      .post("/cuentas-corrientes/verificar-zelle/falso", { numero })
+      .then(() =>
+        setAvisos((a) =>
+          a.map((x) =>
+            x.id === id && x.v
+              ? {
+                  ...x,
+                  v: {
+                    ...x.v,
+                    nivel: "ROJO" as const,
+                    puntaje: 100,
+                    hallazgos: [{ codigo: "F1", descripcion: "Este comprobante está marcado como FALSO." }, ...(x.v.hallazgos ?? [])],
+                    bloqueado: true,
+                    puedeAutorizar: true,
+                    puedeMarcarFalso: false,
+                  },
+                }
+              : x
+          )
+        )
+      )
+      .catch((e) => window.alert(e instanceof Error ? e.message : "No se pudo marcar."));
+  }
   return (
     <div className="az-lista" aria-live="assertive">
       {avisos.map(({ id, estado, v }) => (
@@ -95,6 +122,11 @@ export function AlertaZelle() {
               {v.puedeAutorizar && v.datos?.numero_confirmacion && (
                 <button type="button" className="az-autorizar" onClick={() => autorizar(id, v.datos!.numero_confirmacion!)}>
                   Autorizar este Zelle
+                </button>
+              )}
+              {v.puedeMarcarFalso && v.datos?.numero_confirmacion && (
+                <button type="button" className="az-autorizar" onClick={() => marcarFalso(id, v.datos!.numero_confirmacion!)}>
+                  Marcar como falso
                 </button>
               )}
             </>
