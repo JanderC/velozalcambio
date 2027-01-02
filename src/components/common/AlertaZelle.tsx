@@ -12,6 +12,8 @@ interface Verificacion {
   duplicado?: boolean;
   hallazgos?: { codigo: string; descripcion: string }[];
   datos?: { numero_confirmacion: string | null; monto: string | null };
+  bloqueado?: boolean;
+  puedeAutorizar?: boolean;
 }
 
 const QUE_HACER = {
@@ -49,6 +51,13 @@ export function AlertaZelle() {
 
   if (!avisos.length) return null;
   const cerrar = (id: number) => setAvisos((a) => a.filter((x) => x.id !== id));
+  function autorizar(id: number, numero: string) {
+    if (!window.confirm(`¿Autorizar el Zelle ${numero} aunque esté bloqueado? Queda registrado a su nombre.`)) return;
+    api
+      .post("/cuentas-corrientes/verificar-zelle/autorizar", { numero })
+      .then(() => setAvisos((a) => a.map((x) => (x.id === id && x.v ? { ...x, v: { ...x.v, bloqueado: false, puedeAutorizar: false } } : x))))
+      .catch((e) => window.alert(e instanceof Error ? e.message : "No se pudo autorizar."));
+  }
   return (
     <div className="az-lista" aria-live="assertive">
       {avisos.map(({ id, estado, v }) => (
@@ -82,6 +91,12 @@ export function AlertaZelle() {
                 </ul>
               )}
               <p>{QUE_HACER[v.nivel]}</p>
+              {v.bloqueado && <p className="az-bloqueo">No se puede guardar hasta que David lo autorice.</p>}
+              {v.puedeAutorizar && v.datos?.numero_confirmacion && (
+                <button type="button" className="az-autorizar" onClick={() => autorizar(id, v.datos!.numero_confirmacion!)}>
+                  Autorizar este Zelle
+                </button>
+              )}
             </>
           )}
         </section>

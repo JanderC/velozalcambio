@@ -9,3 +9,5 @@
 .az.naranja, .az.error { border-left-color: #ea580c; background: #fff4ec; }
 .az.rojo { border-color: #b91c1c; border-left-color: #b91c1c; background: #fdecea; color: #7f1d1d; }
 .az-cerrar { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 1.3rem; line-height: 1; cursor: pointer; color: inherit; }
+.az .az-bloqueo { color: #b91c1c; }
+.az-autorizar { margin-top: 8px; font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid #b91c1c; background: #fff; color: #b91c1c; cursor: pointer; }
