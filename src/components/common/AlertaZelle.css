@@ -1,0 +1,11 @@
+.az-lista { position: fixed; top: 74px; right: 12px; z-index: 1300; width: min(340px, calc(100vw - 24px)); max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.az { position: relative; background: #fff; border: 1px solid #d5dbe5; border-left: 6px solid #64748b; border-radius: 10px; padding: 10px 34px 10px 12px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18); font-size: 0.85rem; }
+.az b { display: block; }
+.az small { display: block; color: #5b6473; overflow-wrap: anywhere; }
+.az ul { margin: 6px 0; padding-left: 16px; }
+.az p { margin: 4px 0 0; font-weight: 600; }
+.az.verde { border-left-color: #15803d; }
+.az.amarillo { border-left-color: #d9a406; background: #fffaeb; }
+.az.naranja, .az.error { border-left-color: #ea580c; background: #fff4ec; }
+.az.rojo { border-color: #b91c1c; border-left-color: #b91c1c; background: #fdecea; color: #7f1d1d; }
+.az-cerrar { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 1.3rem; line-height: 1; cursor: pointer; color: inherit; }

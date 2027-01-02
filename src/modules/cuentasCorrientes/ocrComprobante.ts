@@ -1,6 +1,7 @@
 // Lectura de comprobantes. Primero se le pide a la IA del servidor (mucho más precisa con capturas de Zelle);
 // si no está configurada o falla, se lee en el propio navegador (OCR), sin IA ni claves: se saca el texto
 // de la imagen y se busca en él el monto, el número de referencia y la fecha.
+import { EVENTO_ZELLE } from "../../components/common/AlertaZelle";
 import { ApiError } from "../../api/client";
 import { leerComprobanteConIA, leerTextoEnServidor } from "../../api/cuentasCorrientes.api";
 
@@ -428,6 +429,8 @@ export async function leerComprobante(imagen: File): Promise<DatosComprobante> {
   const fecha = fechaCreible(d.fecha);
   // la referencia es el número tal como sale en el capture: un número con guiones ("749-924-0661") queda solo con los dígitos
   const referencia = d.referencia && /^[\d-]+$/.test(d.referencia) ? d.referencia.replace(/-/g, "") : d.referencia;
+  // si es Zelle, se revisa aparte contra fraude (no frena ni demora la lectura)
+  if (d.metodo === "ZELLE" || /zelle/i.test(d.banco ?? "")) void achicar(imagen, 2000).then((chica) => window.dispatchEvent(new CustomEvent(EVENTO_ZELLE, { detail: chica })));
   return { ...d, referencia, fecha };
 }
 

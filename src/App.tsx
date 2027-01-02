@@ -1,4 +1,5 @@
 import { NuevaVersion } from "./components/common/NuevaVersion";
+import { AlertaZelle } from "./components/common/AlertaZelle";
 import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { AppRoutes } from "./routes/AppRoutes";
@@ -10,6 +11,7 @@ export function App() {
       <AuthProvider>
         <AppRoutes />
         <NuevaVersion />
+        <AlertaZelle />
       </AuthProvider>
     </BrowserRouter>
   );

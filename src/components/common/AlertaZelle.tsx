@@ -1,0 +1,91 @@
+import { useEffect, useState } from "react";
+import { api } from "../../api/client";
+import "./AlertaZelle.css";
+
+/** Lo avisa la lectura de comprobantes cuando la captura es de Zelle. */
+export const EVENTO_ZELLE = "veloz:zelle";
+
+interface Verificacion {
+  aplica: boolean;
+  nivel?: "VERDE" | "AMARILLO" | "NARANJA" | "ROJO";
+  puntaje?: number;
+  duplicado?: boolean;
+  hallazgos?: { codigo: string; descripcion: string }[];
+  datos?: { numero_confirmacion: string | null; monto: string | null };
+}
+
+const QUE_HACER = {
+  VERDE: "Sin indicios. Igual confirmen el saldo en la cuenta antes de entregar.",
+  AMARILLO: "No entreguen hasta confirmar el abono en la cuenta.",
+  NARANJA: "Detengan la operación: alguien tiene que revisarla.",
+  ROJO: "Fraude: no entreguen, guarden la captura y avisen al dueño.",
+};
+
+interface Aviso {
+  id: number;
+  estado: "revisando" | "listo" | "error";
+  v?: Verificacion;
+}
+
+/** El dictamen de cada comprobante Zelle que se carga, en cualquier pantalla. Avisa: no frena ni confirma nada. */
+export function AlertaZelle() {
+  const [avisos, setAvisos] = useState<Aviso[]>([]);
+  useEffect(() => {
+    let n = 0;
+    const llego = (e: Event) => {
+      const id = ++n;
+      const formData = new FormData();
+      formData.append("imagen", (e as CustomEvent<File>).detail);
+      setAvisos((a) => [...a, { id, estado: "revisando" }]);
+      api
+        .postForm<Verificacion>("/cuentas-corrientes/verificar-zelle", formData)
+        .then((v) => setAvisos((a) => (v.aplica ? a.map((x) => (x.id === id ? { id, estado: "listo" as const, v } : x)) : a.filter((x) => x.id !== id))))
+        // que no se pudo revisar también se dice: el silencio parecería un visto bueno
+        .catch(() => setAvisos((a) => a.map((x) => (x.id === id ? { id, estado: "error" as const } : x))));
+    };
+    window.addEventListener(EVENTO_ZELLE, llego);
+    return () => window.removeEventListener(EVENTO_ZELLE, llego);
+  }, []);
+
+  if (!avisos.length) return null;
+  const cerrar = (id: number) => setAvisos((a) => a.filter((x) => x.id !== id));
+  return (
+    <div className="az-lista" aria-live="assertive">
+      {avisos.map(({ id, estado, v }) => (
+        <section key={id} className={`az ${v?.nivel?.toLowerCase() ?? estado}`} role={v?.nivel === "ROJO" ? "alert" : "status"}>
+          <button type="button" className="az-cerrar" onClick={() => cerrar(id)} aria-label="Cerrar aviso">
+            ×
+          </button>
+          {estado === "revisando" && <b>Revisando el Zelle…</b>}
+          {estado === "error" && (
+            <>
+              <b>No se pudo revisar este Zelle</b>
+              <p>Revísenlo a mano y confirmen el saldo antes de entregar.</p>
+            </>
+          )}
+          {v?.nivel && (
+            <>
+              <b>
+                Zelle {v.nivel} · {v.puntaje}/100{v.duplicado ? " · repetido" : ""}
+              </b>
+              {v.datos?.numero_confirmacion && (
+                <small>
+                  {v.datos.numero_confirmacion}
+                  {v.datos.monto ? ` · US$ ${v.datos.monto}` : ""}
+                </small>
+              )}
+              {!!v.hallazgos?.length && (
+                <ul>
+                  {v.hallazgos.map((h) => (
+                    <li key={h.codigo}>{h.descripcion}</li>
+                  ))}
+                </ul>
+              )}
+              <p>{QUE_HACER[v.nivel]}</p>
+            </>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+}
