@@ -194,6 +194,8 @@ export function getEstadoCuenta(cuentaId: number, rango: { desde?: string; hasta
 }
 
 export interface TasasRecientes {
+  /** La última tasa de cada referencia, la más reciente primero (sin ella, un servidor todavía sin actualizar). */
+  ultimas?: { referencia: string; resta: boolean; moneda: string; tasa: string }[];
   tasas: string[];
   porcentajes: string[];
   tasaHabitual: string | null; // la que queda puesta en el formulario de la cuenta

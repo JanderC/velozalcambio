@@ -162,6 +162,7 @@ function monedaDeReferencia(texto: string): string | null {
   if (/zelle|d[oó]lar|\busd\b|paypal/.test(t)) return "USD";
   if (/euro|\beur\b/.test(t)) return "EUR";
   if (/peso|\bcop\b|nequi|bancolombia|daviplata|consignaci/.test(t)) return "COP";
+  if (/western/.test(t)) return "USD";
   return null;
 }
 // Botones rápidos de "Moneda de este movimiento": eligen la moneda, pasan a Egreso y la referencia es solo el nombre
@@ -171,17 +172,31 @@ const ATAJOS_MONEDA: { codigo: string; texto: string; referencia: (venta: boolea
   { codigo: "USD", texto: "Zelle", referencia: () => "Zelle" },
   { codigo: "USDT", texto: "USDT", referencia: () => "USDT" },
   { codigo: "USD", texto: "Dólares", referencia: () => "Dólares" },
-  { codigo: "COP", texto: "Pesos", referencia: () => "Pesos" },
-  // Bancolombia: pesos que salen por Bancolombia, sin tasa: el monto va directo
+  // Pesos, Bancolombia y Nequi: pesos, sin tasa: el monto va directo
+  { codigo: "COP", texto: "Pesos", referencia: () => "Pesos", sinTasa: true },
   { codigo: "COP", texto: "Bancolombia", referencia: () => "Bancolombia", sinTasa: true },
+  { codigo: "COP", texto: "Nequi", referencia: () => "Nequi", sinTasa: true },
+  { codigo: "USD", texto: "Western", referencia: () => "Western" },
 ];
 // La referencia que viene puesta es la más usada con la persona. Si es la de un botón escrita a la antigua ("Venta de zelle",
 // "Venta de bss"), entra como la escribe el botón ("Zelle", "Bolívares"): lo que se ve marcado y la referencia dicen lo mismo.
-const OTROS_NOMBRES: Record<string, string[]> = { Bolívares: ["bs", "bss", "ves", "bolivar"], Dólares: ["dolar", "usd"], Pesos: ["peso", "cop"] };
+const OTROS_NOMBRES: Record<string, string[]> = { Bolívares: ["bs", "bss", "ves", "bolivar"], Dólares: ["dolar", "usd"], Pesos: ["peso", "cop"], Western: ["western union"] };
 function comoAtajo(referencia: string) {
   const dicho = textoLlano(referencia).replace(/^venta (de )?/, "").replace(/\.$/, "");
   const atajo = ATAJOS_MONEDA.find((a) => [textoLlano(a.texto), ...(OTROS_NOMBRES[a.texto] ?? [])].includes(dicho));
   return atajo ? atajo.referencia(false) : referencia;
+}
+/** El botón al que corresponde una referencia ("Zelle · Ana", "Venta de zelle" → Zelle). */
+function atajoDe(referencia: string) {
+  const nombre = comoAtajo(referencia.split(" · ")[0]!.trim());
+  return ATAJOS_MONEDA.find((a) => a.texto === nombre);
+}
+/** La tasa que se usó la última vez con ese botón, para lo que suma o lo que resta, en cuentas de esa moneda. */
+function ultimaTasaDe(recientes: TasasRecientes, referencia: string, resta: boolean, moneda: string) {
+  const atajo = atajoDe(referencia);
+  if (!atajo || (atajo.sinTasa && moneda === "COP")) return null;
+  const ultima = recientes.ultimas?.find((u) => u.resta === resta && u.moneda === moneda && atajoDe(u.referencia) === atajo);
+  return ultima ? formatearMonto(ultima.tasa) : null;
 }
 const NOMBRE_MONEDA: Record<string, string> = { VES: "bolívares", USD: "dólares", USDT: "USDT", EUR: "euros", COP: "pesos" };
 // la referencia que pone el botón Abono: "Abono" o "Abono en dólares" (se cambia sola al elegir otra moneda)
@@ -2107,8 +2122,13 @@ function FilaNueva({
   useEffect(cargarRecientes, [cargarRecientes]);
 
   // La referencia más usada con esta persona y la tasa de la cuenta vienen puestas: solo se llenan casilleros vacíos
-  const tasaPuesta = recientes.tasaHabitual ? formatearMonto(recientes.tasaHabitual) : "";
   const referenciaPuesta = enConfirmaciones ? "" : comoAtajo(recientes.referenciaFrecuente ?? "");
+  // Con la referencia de un botón manda la última tasa de ese botón; los pesos van directo, sin tasa
+  const tasaDeLaCuenta = recientes.tasaHabitual ? formatearMonto(recientes.tasaHabitual) : "";
+  const tasaPuesta =
+    atajoDe(referenciaPuesta)?.sinTasa && cuenta.moneda_codigo === "COP"
+      ? ""
+      : ultimaTasaDe(recientes, referenciaPuesta, false, cuenta.moneda_codigo) ?? tasaDeLaCuenta;
   useEffect(() => {
     setTasa((t) => (t.trim() || esPorcentaje || enCobro ? t : tasaPuesta));
     setReferencia((r) => {
@@ -2293,7 +2313,8 @@ function FilaNueva({
   const sinSigno = (v: string) => v.replace(/^-/, "");
   // Se escribió una tasa distinta a la que venía puesta
   // (la tasa de un abono en otra moneda es de ese día: no cambia la tasa de la cuenta)
-  const tasaModificada = !modoAbono && !esPorcentaje && !enCobro && !!nEscrita && /[1-9]/.test(nEscrita) && nEscrita !== (recientes.tasaHabitual ?? "");
+  // (con los botones no se pregunta si mantenerla: la próxima vez vuelve sola la última que se usó)
+  const tasaModificada = !modoAbono && !atajoDe(referencia) && !esPorcentaje && !enCobro && !!nEscrita && /[1-9]/.test(nEscrita) && nEscrita !== (recientes.tasaHabitual ?? "");
 
   // MONTO: cantidad x tasa, o el monto escrito a mano si no hay tasa (ej. "Abono efectivo")
   let monto: string | null = null;
@@ -2388,8 +2409,9 @@ function FilaNueva({
     alCambiarReferencia(a.referencia(!resta));
     // todos los atajos son egreso (lo que entra es Abono)
     setResta(false);
-    // Bancolombia: sin tasa ni comisión; el monto va directo (a mano o de la captura)
-    if (a.sinTasa) {
+    ponerTasaDe(a);
+    // Pesos, Bancolombia, Nequi: sin tasa ni comisión; el monto va directo (a mano o de la captura)
+    if (a.sinTasa && recibeEn === "COP") {
       setTasa("");
       setEsPorcentaje(false);
       setEnCobro(false);
@@ -2398,12 +2420,25 @@ function FilaNueva({
     }
     // la descripción queda libre: los atajos no la tocan
   }
+  // La tasa de la última vez con ese botón; si nunca se usó, no queda puesta la de otro (la del día se pone sola)
+  function ponerTasaDe(a: (typeof ATAJOS_MONEDA)[number]) {
+    // el cliente de comisión conserva su %; los pesos que van a una cuenta en otra moneda se dividen como siempre
+    if (clienteConComision || a.sinTasa) return;
+    const ultima = ultimaTasaDe(recientes, a.texto, false, recibeEn);
+    tasaDelTablero.current = "";
+    setEnCobro(false);
+    setEsPorcentaje(false);
+    setTasa(ultima ?? "");
+  }
   // elegir la moneda en la lista: si la referencia está vacía (o es la de otra moneda), se escribe sola
   function elegirMonedaMov(codigo: string) {
     setMonedaMov(codigo);
     const actual = monedaDeReferencia(referencia);
     const atajo = ATAJOS_MONEDA.find((a) => a.codigo === codigo);
-    if (atajo && !modoAbono && (!referencia.trim() || (actual && actual !== codigo))) alCambiarReferencia(atajo.referencia(!resta));
+    if (atajo && !modoAbono && (!referencia.trim() || (actual && actual !== codigo))) {
+      alCambiarReferencia(atajo.referencia(!resta));
+      ponerTasaDe(atajo);
+    }
   }
   // "Abono": pasa a Ingreso, en la moneda de la cuenta y sin tasa; queda el monto del abono y su descripción
   function usarAbono() {
@@ -2451,6 +2486,9 @@ function FilaNueva({
   function abonarConAtajo(a: (typeof ATAJOS_MONEDA)[number]) {
     abonarEn(a.codigo);
     setReferencia(a.referencia(false));
+    // convirtiendo, vuelve la tasa del último abono con ese botón
+    const ultima = a.codigo !== cuenta.moneda_codigo ? ultimaTasaDe(recientes, a.texto, true, cuenta.moneda_codigo) : null;
+    if (ultima) setTasa(ultima);
   }
   function salirDeAbono(limpiarReferencia = false) {
     if (!modoAbono) return;
@@ -3213,8 +3251,21 @@ function FilaNueva({
     // La tasa que queda para el próximo: la nueva si se marcó mantenerla; si no, la que venía puesta
     // (la tasa de un movimiento que se entrega en otra moneda no es la habitual de esta cuenta)
     const tasaQueQueda = tasaModificada && !otraMoneda ? (mantenerTasa ? nEscrita! : recientes.tasaHabitual) : null;
-    const tasaSiguiente = tasaModificada && mantenerTasa && !otraMoneda ? formatearMonto(nEscrita!) : tasaPuesta;
-    setRecientes((r) => (tasaModificada && mantenerTasa && !otraMoneda ? { ...r, tasaHabitual: nEscrita! } : r));
+    // lo que se acaba de usar queda ya como la última tasa de su botón, sin esperar a volver a pedirla
+    const usada =
+      atajoDe(referencia) && conTasa && !enCobro && !esPorcentaje && nTasa
+        ? { referencia: atajoDe(referencia)!.texto, resta, moneda: codigoMonto, tasa: nTasa }
+        : null;
+    const conLaUsada = { ...recientes, ultimas: usada ? [usada, ...(recientes.ultimas ?? [])] : recientes.ultimas };
+    const tasaSiguiente =
+      tasaModificada && mantenerTasa && !otraMoneda
+        ? formatearMonto(nEscrita!)
+        : ultimaTasaDe(conLaUsada, referenciaPuesta, false, cuenta.moneda_codigo) ?? tasaPuesta;
+    setRecientes((r) => ({
+      ...r,
+      ultimas: usada ? [usada, ...(r.ultimas ?? [])] : r.ultimas,
+      tasaHabitual: tasaModificada && mantenerTasa && !otraMoneda ? nEscrita! : r.tasaHabitual,
+    }));
     // Se usó otra tasa que la del día: se guarda o no según lo que respondió (se pregunta una sola vez)
     if (
       yo &&
@@ -3577,7 +3628,7 @@ function FilaNueva({
               <button
                 key={a.texto}
                 type="button"
-                className={!modoAbono && monedaMov === a.codigo && monedaDeReferencia(referencia) === a.codigo && (a.texto === "Zelle") === /zelle/i.test(referencia) && (a.texto === "Bancolombia") === /bancolombia/i.test(referencia) ? "activo" : ""}
+                className={!modoAbono && monedaMov === a.codigo && monedaDeReferencia(referencia) === a.codigo && (a.texto === "Zelle") === /zelle/i.test(referencia) && (a.texto === "Bancolombia") === /bancolombia/i.test(referencia) && (a.texto === "Nequi") === /nequi/i.test(referencia) && (a.texto === "Western") === /western/i.test(referencia) ? "activo" : ""}
                 onClick={() => usarAtajoMoneda(a)}
                 title={`Moneda ${a.codigo} y referencia "${a.referencia(!resta)}"`}
               >
