@@ -3,7 +3,8 @@ import { ArrowDownToLine, ArrowUpFromLine, ChevronDown, ChevronLeft, ChevronRigh
 import { Header } from "../../components/common/Header";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
-import { getCajaFuerte, registrarMovimientoCajaFuerte, type CajaFuerte, type MonedaCajaFuerte } from "../../api/cajaFuerte.api";
+import { getCajaFuerte, registrarMovimientoCajaFuerte, type CajaFuerte, type MonedaCajaFuerte, type MovimientoCajaFuerte } from "../../api/cajaFuerte.api";
+import { CorregirMovimientoModal } from "./CorregirMovimientoModal";
 import { TablaLibroCaja } from "./TablaLibroCaja";
 import { formatearMonto, leerNumero, sumarDecimales } from "../../utils/montos";
 import "./cajaFuerte.css";
@@ -95,6 +96,7 @@ export function CajaFuertePage() {
   const [enviando, setEnviando] = useState(false);
   const [recienCargado, setRecienCargado] = useState<number | null>(null);
   const refMonto = useRef<HTMLInputElement>(null);
+  const [corrigiendo, setCorrigiendo] = useState<MovimientoCajaFuerte | null>(null);
 
   const cargar = useCallback(
     async (silencioso = false) => {
@@ -397,6 +399,7 @@ export function CajaFuertePage() {
           </div>
 
           <TablaLibroCaja
+            onCorregir={datos?.puedeCorregir ? setCorrigiendo : undefined}
             movimientos={datos?.movimientos ?? []}
             buscar={buscado}
             resaltados={new Set([...llegados, ...(recienCargado ? [recienCargado] : [])])}
@@ -454,6 +457,16 @@ export function CajaFuertePage() {
           )}
         </section>
       </div>
+      {corrigiendo && (
+        <CorregirMovimientoModal
+          movimiento={corrigiendo}
+          onCerrar={() => setCorrigiendo(null)}
+          onListo={() => {
+            setCorrigiendo(null);
+            void cargar(true);
+          }}
+        />
+      )}
     </div>
   );
 }

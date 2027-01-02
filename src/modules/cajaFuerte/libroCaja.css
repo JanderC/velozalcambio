@@ -67,3 +67,13 @@
   .lc-marco { max-height: none; }
   .lc-tabla { font-size: 0.8rem; }
 }
+
+/* correcciones: la marca, el lápiz y el historial */
+.lc-marca { border: 1px solid #f0b429; background: #fff6dd; color: #7a5200; border-radius: 999px; font-size: 0.7rem; font-weight: 700; padding: 1px 8px; margin-right: 6px; cursor: pointer; }
+.lc-marca.eliminado { border-color: #e5a3a0; background: #fdecea; color: #a8261f; }
+.lc-corregir { margin-left: 8px; border: 1px solid #d5dbe5; background: #fff; border-radius: 8px; padding: 4px 6px; cursor: pointer; vertical-align: middle; color: #173f6b; }
+.lc-anulado td.lc-ingreso, .lc-anulado td.lc-egreso, .lc-anulado td.lc-col-desc { text-decoration: line-through; opacity: 0.6; }
+.lc-fila-historial td { background: #fffaf0; white-space: normal; padding: 8px 14px; }
+.lc-historial { margin: 0; padding: 0; list-style: none; font-size: 0.82rem; position: sticky; left: 0; max-width: min(640px, 82vw); }
+.lc-historial li + li { margin-top: 8px; }
+.lc-historial span { display: block; color: #5b6473; }

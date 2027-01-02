@@ -172,3 +172,14 @@
   .cf-form textarea { height: 52px; resize: none; }
   .cf-monto-caja input { font-size: 1.35rem; }
 }
+
+/* ventana para corregir o eliminar un movimiento */
+.cf-modal-fondo { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; box-sizing: border-box; z-index: 1200; background: rgba(15, 23, 42, 0.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.cf-modal { box-sizing: border-box; background: #fff; border-radius: 14px; padding: 18px; width: min(420px, 100%); min-width: 0; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.cf-modal h2 { margin: 0; font-size: 1.1rem; }
+.cf-modal label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+.cf-modal input, .cf-modal select, .cf-modal textarea { box-sizing: border-box; width: 100%; font: inherit; font-weight: 400; padding: 9px 10px; border: 1px solid #d5dbe5; border-radius: 8px; }
+.cf-modal-botones { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.cf-modal-botones button { font: inherit; padding: 9px 14px; border-radius: 8px; border: 1px solid #d5dbe5; background: #fff; cursor: pointer; }
+.cf-modal-botones .eliminar { margin-right: auto; color: #a8261f; border-color: #e5a3a0; }
+.cf-modal-botones .guardar { background: #173f6b; border-color: #173f6b; color: #fff; font-weight: 600; }
